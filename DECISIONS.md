@@ -392,5 +392,5 @@ Replaces picking gadgets, fixed budgets and the checkpoint setting.
 | The canyon, 55 m and 17 m down | a long way round the left | two charges together |
 | The drop, 28 m and 11.5 m down | ramp down the right | dash, zip or pad |
 
-- `crosstown.test.ts` runs a bot over all 122 ways of spending the kit: about 32 s on foot, each single charge saves roughly 2.2-3.7 s, and the best five routes land within about 0.5 s of each other (17.3-17.8 s). The bot is a guide to balance, not proof of it: people take corners and skips it never tries.
+- `crosstown.test.ts` runs a bot over all 122 ways of spending the kit: about 32 s on foot, each single charge saves roughly 2.2-3.7 s, and the best five routes land within about 0.9 s of each other (17.3-18.2 s). The bot is a guide to balance, not proof of it: people take corners and skips it never tries.
 - Medal times are placeholders.
