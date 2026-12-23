@@ -63,8 +63,8 @@ const ABILITY_LINE: Waypoint[] = [
   { x: 0, z: -178 },
   { x: 0, z: -192 },
   ...BYPASS,
-  // Sprint down the last ramp: a slide takes sprint speed.
-  { x: 0, z: -305, sprint: true },
+  // Down the last ramp at a full run: a slide needs the speed.
+  { x: 0, z: -305 },
   { x: 0, z: -340, crouch: true },
   { x: 0, z: -355, crouch: true },
   { x: 2, z: -366, maxSpeed: 12 },
@@ -170,7 +170,7 @@ export const PAD_LINE: Waypoint[] = [
 
 function run(gadget: GadgetId, route: Waypoint[]) {
   // Training-style: one gadget, never runs out. This checks each gadget's lines on their own.
-  const session = new RunSession(crossing, { gadget, checkpointsEnabled: false, unlimited: true });
+  const session = new RunSession(crossing, { loadout: [gadget], unlimited: true });
   return runRoute(session, route);
 }
 
@@ -200,7 +200,6 @@ describe('The Crossing', () => {
   it('a mixed run (swing on E, pad on Q, dash on F) finishes and beats plain running', () => {
     const session = new RunSession(crossing, {
       loadout: [GadgetId.Grapple, GadgetId.LaunchPad, GadgetId.Dash],
-      checkpointsEnabled: false,
     });
     const route: Waypoint[] = [
       ...START,
@@ -224,7 +223,7 @@ describe('The Crossing', () => {
   });
 
   it('the wall line across the bypass (run, kick, run, kick…) finishes without falling', () => {
-    const session = new RunSession(crossing, { loadout: [], checkpointsEnabled: false });
+    const session = new RunSession(crossing, { loadout: [] });
     const route = WALL_LINE;
     const r = runRoute(session, route);
     expect(r.falls, `fell near (${r.last.toArray().map((n) => n.toFixed(1))}) heading for waypoint ${r.waypoint}`).toBe(0);

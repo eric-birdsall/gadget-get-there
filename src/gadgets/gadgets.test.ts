@@ -18,7 +18,7 @@ const course = (pieces: CourseDefinition['pieces'], hooks: Point[] = []): Course
   ...crossing,
   start: { pos: [0, 0, 0], yaw: 0 },
   pieces: [...pieces, ...hooks.map(([x, y, z]) => ({ center: [x, y + 0.5, z] as Point, size: [2, 1, 2] as Point }))],
-  checkpoints: [],
+  gates: [],
   finish: { center: [0, -500, 0], size: [1, 1, 1] },
 });
 
@@ -45,7 +45,7 @@ describe('grappling hook', () => {
   const anchor = new Vector3(0, 12, -15);
 
   it('hooks the surface under the crosshair and pulls you toward it', () => {
-    const s = new RunSession(course([floor], [anchor.toArray() as Point]), { gadget: GadgetId.Grapple, unlimited: true });
+    const s = new RunSession(course([floor], [anchor.toArray() as Point]), { loadout: [GadgetId.Grapple], unlimited: true });
     run(s, idleInput(), 0.1);
     const ev = s.step(aimAt(s, anchor, { ...press() }));
     expect(ev).toContain(GadgetEvent.GrappleAttached);
@@ -57,7 +57,7 @@ describe('grappling hook', () => {
   });
 
   it('misses safely when nothing is in range, and you keep running', () => {
-    const s = new RunSession(course([floor], [anchor.toArray() as Point]), { gadget: GadgetId.Grapple, unlimited: true });
+    const s = new RunSession(course([floor], [anchor.toArray() as Point]), { loadout: [GadgetId.Grapple], unlimited: true });
     run(s, idleInput(), 0.1);
     const away = new Vector3(0, 0, 50);
     const ev = s.step(aimAt(s, away, { ...press(), forward: 1 }));
@@ -68,7 +68,7 @@ describe('grappling hook', () => {
 
   it('hooks the first surface in the way: any surface works, walls included', () => {
     const wall = { center: [0, 5, -7] as Point, size: [20, 10, 1] as Point };
-    const s = new RunSession(course([floor, wall], [anchor.toArray() as Point]), { gadget: GadgetId.Grapple, unlimited: true });
+    const s = new RunSession(course([floor, wall], [anchor.toArray() as Point]), { loadout: [GadgetId.Grapple], unlimited: true });
     run(s, idleInput(), 0.1);
     expect(s.step(aimAt(s, anchor, { ...press() }))).toContain(GadgetEvent.GrappleAttached);
     expect((s.gadgets[0] as GrappleGadget).point!.z).toBeCloseTo(-6.45, 1);
@@ -76,14 +76,14 @@ describe('grappling hook', () => {
 
   it('does not reach past its range', () => {
     const far = { center: [0, 20, -GRAPPLE_CONFIG.range - 10] as Point, size: [20, 2, 2] as Point };
-    const s = new RunSession(course([floor, far]), { gadget: GadgetId.Grapple, unlimited: true });
+    const s = new RunSession(course([floor, far]), { loadout: [GadgetId.Grapple], unlimited: true });
     run(s, idleInput(), 0.1);
     const ev = s.step(aimAt(s, new Vector3(0, 19, -GRAPPLE_CONFIG.range - 9), { ...press() }));
     expect(ev).toContain(GadgetEvent.GrappleMissed);
   });
 
   it('releasing keeps your momentum', () => {
-    const s = new RunSession(course([floor], [anchor.toArray() as Point]), { gadget: GadgetId.Grapple, unlimited: true });
+    const s = new RunSession(course([floor], [anchor.toArray() as Point]), { loadout: [GadgetId.Grapple], unlimited: true });
     run(s, idleInput(), 0.1);
     s.step(aimAt(s, anchor, { ...press() }));
     run(s, aimAt(s, anchor, { ...hold() }), 0.6);
@@ -95,7 +95,7 @@ describe('grappling hook', () => {
   });
 
   it('retry clears the tether', () => {
-    const s = new RunSession(course([floor], [anchor.toArray() as Point]), { gadget: GadgetId.Grapple, unlimited: true });
+    const s = new RunSession(course([floor], [anchor.toArray() as Point]), { loadout: [GadgetId.Grapple], unlimited: true });
     run(s, idleInput(), 0.1);
     s.step(aimAt(s, anchor, { ...press() }));
     s.restart();
@@ -111,7 +111,7 @@ describe('jetpack', () => {
   const floor = slab(0, 0, 0, 2000, 2000);
 
   it('holding the button lifts off the ground and climbs', () => {
-    const s = new RunSession(course([floor]), { gadget: GadgetId.Jetpack, unlimited: true });
+    const s = new RunSession(course([floor]), { loadout: [GadgetId.Jetpack], unlimited: true });
     run(s, idleInput(), 0.1);
     const ev = run(s, { ...idleInput(), ...hold() }, 1);
     expect(ev).toContain(GadgetEvent.JetpackOn);
@@ -121,7 +121,7 @@ describe('jetpack', () => {
   });
 
   it('lets go: you fall again; fuel only burns while thrusting', () => {
-    const s = new RunSession(course([floor]), { gadget: GadgetId.Jetpack });
+    const s = new RunSession(course([floor]), { loadout: [GadgetId.Jetpack] });
     run(s, idleInput(), 0.1);
     run(s, { ...idleInput(), ...hold() }, 1);
     const jet = s.gadgets[0] as JetpackGadget;
@@ -146,7 +146,7 @@ describe('dash thruster', () => {
   const floor = slab(0, 0, 0, 2000, 2000);
 
   it('bursts you forward the way you are going, on the ground', () => {
-    const s = new RunSession(course([floor]), { gadget: GadgetId.Dash, unlimited: true });
+    const s = new RunSession(course([floor]), { loadout: [GadgetId.Dash], unlimited: true });
     run(s, idleInput(), 0.1);
     run(s, { ...idleInput(), forward: 1 }, 0.5);
     expect(s.step(click({ forward: 1 }))).toContain(GadgetEvent.Dashed);
@@ -155,7 +155,7 @@ describe('dash thruster', () => {
   });
 
   it('standing still, dashes the way you are looking; in the air it never starts by dropping', () => {
-    const s = new RunSession(course([floor]), { gadget: GadgetId.Dash, unlimited: true });
+    const s = new RunSession(course([floor]), { loadout: [GadgetId.Dash], unlimited: true });
     run(s, idleInput(), 0.1);
     s.step(click({ yaw: Math.PI / 2 }));
     // Yaw 90° faces −X.
@@ -189,7 +189,7 @@ describe('wingsuit', () => {
   const floor = slab(0, 0, 0, 4000, 4000);
   /** In the air 60 m up, moving forward, looking along `pitchDir` (y < 0 looks down). */
   function falling(lookDown = 0): { s: RunSession; input: SessionInput } {
-    const s = new RunSession(course([floor]), { gadget: GadgetId.Wingsuit, unlimited: true });
+    const s = new RunSession(course([floor]), { loadout: [GadgetId.Wingsuit], unlimited: true });
     s.player.pos.set(0, 60, 0);
     s.player.vel.set(0, 0, -10);
     const input = { ...idleInput(), ...hold(), aimDir: new Vector3(0, -lookDown, -1).normalize() };
@@ -237,7 +237,7 @@ describe('launch pad', () => {
   const floor = slab(0, 0, 0, 200, 200);
 
   it('throws a pad onto the floor ahead, and stepping on it launches you along its heading', () => {
-    const s = new RunSession(course([floor]), { gadget: GadgetId.LaunchPad, unlimited: true });
+    const s = new RunSession(course([floor]), { loadout: [GadgetId.LaunchPad], unlimited: true });
     run(s, idleInput(), 0.1);
     const ev = s.step(aimAt(s, new Vector3(0, 0, -8), { ...press() }));
     expect(ev).toContain(GadgetEvent.PadPlaced);
@@ -251,7 +251,7 @@ describe('launch pad', () => {
 
   it('refuses walls and out-of-range spots without using anything up', () => {
     const wall = { center: [0, 5, -6] as [number, number, number], size: [20, 10, 1] as [number, number, number] };
-    const s = new RunSession(course([floor, wall]), { gadget: GadgetId.LaunchPad, unlimited: true });
+    const s = new RunSession(course([floor, wall]), { loadout: [GadgetId.LaunchPad], unlimited: true });
     run(s, idleInput(), 0.1);
     expect(s.step(aimAt(s, new Vector3(0, 3, -6), { ...press() }))).toContain(GadgetEvent.PadInvalid);
     run(s, idleInput(), LAUNCH_PAD_CONFIG.throwCooldown + 0.05);
@@ -262,7 +262,7 @@ describe('launch pad', () => {
   });
 
   it('keeps one pad: a new throw replaces the old', () => {
-    const s = new RunSession(course([floor]), { gadget: GadgetId.LaunchPad, unlimited: true });
+    const s = new RunSession(course([floor]), { loadout: [GadgetId.LaunchPad], unlimited: true });
     run(s, idleInput(), 0.1);
     s.step(aimAt(s, new Vector3(0, 0, -8), { ...press() }));
     run(s, idleInput(), LAUNCH_PAD_CONFIG.throwCooldown + 0.05);
@@ -271,7 +271,7 @@ describe('launch pad', () => {
   });
 
   it('retry and respawn clear the pad', () => {
-    const s = new RunSession(course([floor]), { gadget: GadgetId.LaunchPad, unlimited: true });
+    const s = new RunSession(course([floor]), { loadout: [GadgetId.LaunchPad], unlimited: true });
     run(s, idleInput(), 0.1);
     s.step(aimAt(s, new Vector3(0, 0, -8), { ...press() }));
     s.restart();
@@ -409,7 +409,7 @@ describe('budgets and using gadgets together', () => {
 });
 
 it('rapid retries do not pile up gadget state', () => {
-  const s = new RunSession(crossing, { gadget: GadgetId.LaunchPad, unlimited: true });
+  const s = new RunSession(crossing, { loadout: [GadgetId.LaunchPad], unlimited: true });
   for (let i = 0; i < 200; i++) {
     s.step(aimAt(s, new Vector3(0, 40, -6), { ...press() }));
     s.restart();
@@ -434,7 +434,7 @@ describe('grapple aim assist (controller)', () => {
   }
 
   function standing(pieces: CourseDefinition['pieces']): RunSession {
-    const s = new RunSession(course(pieces), { gadget: GadgetId.Grapple, unlimited: true });
+    const s = new RunSession(course(pieces), { loadout: [GadgetId.Grapple], unlimited: true });
     run(s, idleInput(), 0.1);
     return s;
   }

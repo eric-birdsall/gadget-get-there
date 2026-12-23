@@ -432,11 +432,11 @@ function helipad(): CanvasTexture {
   return helipadTexture;
 }
 
-/** Helipads painted on the checkpoint rooftops. */
+/** Helipads painted on the gate rooftops. */
 function helipads(course: CourseDefinition): Group {
   const g = new Group();
   const mat = new MeshBasicMaterial({ map: helipad(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, fog: true });
-  for (const cp of course.checkpoints) {
+  for (const cp of course.gates) {
     const [x, y, z] = cp.respawn.pos;
     const r = Math.max(3, Math.min(7, Math.min(cp.size[0], cp.size[2]) * 0.3));
     const mesh = new Mesh(new PlaneGeometry(r * 2, r * 2), mat);
@@ -451,7 +451,7 @@ function helipads(course: CourseDefinition): Group {
 
 /**
  * The city dressing for one course, all for looks only: a building under each rooftop, the
- * grapple beams as tower cranes, helipads on the checkpoint rooftops, lamps and poles for the billboards. Positions for blinking
+ * grapple beams as tower cranes, helipads on the gate rooftops, lamps and poles for the billboards. Positions for blinking
  * aircraft lights (crane tops) are added to `aviation`.
  */
 export function cityCourseDressing(course: CourseDefinition, boxes: readonly Box[], facade: MeshStandardMaterial, aviation: Vector3[] = []): Group {

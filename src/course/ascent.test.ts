@@ -5,7 +5,7 @@ import { ascent } from './ascent';
 import { type Waypoint, runRoute } from './routeBot';
 
 // Ascent climbs: every gadget can finish on the running line, and the climbing lines (mantles,
-// grapple, jetpack) and the dash beat it. Checkpoints off, so a fall would restart.
+// grapple, jetpack) and the dash beat it.
 
 const START: Waypoint[] = [{ x: 0, z: -30 }];
 const STAIRS: Waypoint[] = [
@@ -88,7 +88,7 @@ const DASH_LINE: Waypoint[] = [
 ];
 
 function run(gadget: GadgetId, route: Waypoint[]) {
-  const session = new RunSession(ascent, { gadget, checkpointsEnabled: false, unlimited: true });
+  const session = new RunSession(ascent, { loadout: [gadget], unlimited: true });
   return runRoute(session, route);
 }
 

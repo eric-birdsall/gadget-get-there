@@ -1,10 +1,11 @@
-import { ascent } from './ascent';
-import { crossing } from './crossing';
-import { gauntlet } from './gauntlet';
+import { crosstown } from './crosstown';
 import type { CourseDefinition } from './types';
 
-/** Every level, in the order the level selector lists them. */
-export const COURSES: readonly CourseDefinition[] = [crossing, ascent, gauntlet];
+/**
+ * Every level, in the order the level selector lists them. The Crossing, Ascent and Gauntlet are
+ * left out until they're reworked around their own kits; their files and tests stay.
+ */
+export const COURSES: readonly CourseDefinition[] = [crosstown];
 
 /** The level with this id, or the first one. */
 export function courseById(id: string): CourseDefinition {

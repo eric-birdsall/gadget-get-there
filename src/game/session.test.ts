@@ -7,13 +7,13 @@ import type { CourseDefinition } from '../course/types';
 import { GadgetId } from '../gadgets/types';
 import { AttemptState, RunSession, type SessionInput, SessionEvent, idleInput } from './session';
 
-/** A 6 m start pad, a checkpoint pad 10 m ahead, a finish pad beyond, and a pit below. */
+/** A 6 m start pad, a pad with a gate 10 m ahead, a finish pad beyond, and a pit below. */
 const tiny: CourseDefinition = {
   ...crossing,
   id: 'tiny',
   start: { pos: [0, 0, 0], yaw: 0 },
   pieces: [slab(0, 0, 0, 6, 6), slab(0, 0, -10, 6, 6), slab(0, 0, -20, 6, 6)],
-  checkpoints: [{ center: [0, 1, -10], size: [6, 2, 6], respawn: { pos: [0, 0, -10], yaw: 0 } }],
+  gates: [{ center: [0, 1, -10], size: [6, 2, 6], respawn: { pos: [0, 0, -10], yaw: 0 } }],
   finish: { center: [0, 1, -21], size: [6, 2, 2] },
 };
 
@@ -41,23 +41,23 @@ describe('attempt state machine', () => {
     expect(s.state).toBe(AttemptState.Running);
   });
 
-  it('restart clears velocity, clock, checkpoints and state', () => {
+  it('restart clears velocity, clock, gates and state', () => {
     const s = new RunSession(tiny);
     s.player.pos.set(0, 0, -10);
     s.step(go());
-    expect(s.checkpoint).toBe(0);
+    expect(s.gate).toBe(0);
     s.restart();
     expect(s.player.vel.length()).toBe(0);
     expect(s.player.pos.toArray()).toEqual([0, 0, 0]);
     expect(s.elapsed).toBe(0);
-    expect(s.checkpoint).toBe(-1);
+    expect(s.gate).toBe(-1);
     expect(s.state).toBe(AttemptState.Ready);
   });
 });
 
-describe('checkpoints', () => {
-  it('ON: a fall after a checkpoint respawns there and the clock keeps running', () => {
-    const s = new RunSession(tiny, { checkpointsEnabled: true });
+describe('gates and falls', () => {
+  it('a fall after a gate respawns there and the clock keeps running', () => {
+    const s = new RunSession(tiny);
     s.player.pos.set(0, 0, -10);
     s.step(go());
     const before = s.elapsed;
@@ -68,55 +68,76 @@ describe('checkpoints', () => {
     expect(s.player.pos.toArray()).toEqual([0, 0, -10]);
   });
 
-  it('ON: a fall before any checkpoint returns to the start without resetting the clock', () => {
-    const s = new RunSession(tiny, { checkpointsEnabled: true });
+  it('a fall before any gate returns to the start without resetting the clock', () => {
+    const s = new RunSession(tiny);
     expect(stepUntil(s, go({ right: 1, forward: 0 }), SessionEvent.Fell)).toBe(true);
     expect(s.state).toBe(AttemptState.Running);
     expect(s.elapsed).toBeGreaterThan(0.3);
     expect(s.player.pos.toArray()).toEqual([0, 0, 0]);
   });
 
-  it('OFF: a fall restarts at the start with the clock reset', () => {
-    const s = new RunSession(tiny, { checkpointsEnabled: false });
+  it('the finish only counts once every gate is passed; missing one is reported once', () => {
+    const s = new RunSession(tiny);
+    s.player.pos.set(0, 0, -21);
+    let missed = 0;
+    for (let i = 0; i < 20; i++) if (s.step(idleInput()).includes(SessionEvent.GateMissed)) missed++;
+    s.step(go({ forward: 0.01 }));
+    for (let i = 0; i < 20; i++) if (s.step(idleInput()).includes(SessionEvent.GateMissed)) missed++;
+    expect(missed).toBeLessThanOrEqual(1);
+    expect(s.state).toBe(AttemptState.Running);
+    // Back for the gate, then the finish counts.
     s.player.pos.set(0, 0, -10);
-    s.step(go());
-    expect(s.checkpoint).toBe(-1);
-    expect(stepUntil(s, go({ right: 1, forward: 0 }), SessionEvent.Fell)).toBe(true);
-    expect(s.state).toBe(AttemptState.Ready);
-    expect(s.elapsed).toBe(0);
-    expect(s.player.pos.toArray()).toEqual([0, 0, 0]);
+    expect(s.step(idleInput())).toContain(SessionEvent.GatePassed);
+    s.player.pos.set(0, 0, -21);
+    expect(s.step(idleInput())).toContain(SessionEvent.Finished);
   });
 
-  it('a mid-run setting change waits for the next attempt', () => {
-    const s = new RunSession(tiny, { checkpointsEnabled: true });
+  it('gates count only in order', () => {
+    const course: CourseDefinition = {
+      ...tiny,
+      gates: [
+        { center: [0, 1, 0], size: [6, 2, 1], respawn: { pos: [0, 0, 0], yaw: 0 } },
+        { center: [0, 1, -10], size: [6, 2, 2], respawn: { pos: [0, 0, -10], yaw: 0 } },
+      ],
+      start: { pos: [0, 0, 2.5], yaw: 0 },
+    };
+    const s = new RunSession(course);
+    s.player.pos.set(0, 0, -10);
+    expect(s.step(go())).toContain(SessionEvent.GateMissed);
+    expect(s.gate).toBe(-1);
+    s.player.pos.set(0, 0, 0);
     s.step(go());
-    s.setCheckpointsEnabled(false);
-    expect(s.checkpointsEnabled).toBe(true);
-    s.restart();
-    expect(s.checkpointsEnabled).toBe(false);
+    expect(s.gate).toBe(0);
+    s.player.pos.set(0, 0, -10);
+    s.step(go());
+    expect(s.gate).toBe(1);
   });
 
   it('backtracking never moves the respawn point back', () => {
     const course: CourseDefinition = {
       ...tiny,
-      checkpoints: [
+      gates: [
         { center: [0, 1, -5], size: [6, 2, 2], respawn: { pos: [0, 0, -5], yaw: 0 } },
         { center: [0, 1, -10], size: [6, 2, 6], respawn: { pos: [0, 0, -10], yaw: 0 } },
       ],
     };
     const s = new RunSession(course);
-    s.player.pos.set(0, 0, -10);
-    s.step(go());
-    expect(s.checkpoint).toBe(1);
     s.player.pos.set(0, 0, -5);
     s.step(go());
-    expect(s.checkpoint).toBe(1);
+    s.player.pos.set(0, 0, -10);
+    s.step(go());
+    expect(s.gate).toBe(1);
+    s.player.pos.set(0, 0, -5);
+    s.step(go());
+    expect(s.gate).toBe(1);
   });
 });
 
 describe('finish', () => {
   it('stops the clock exactly once and records a result with a ghost', () => {
-    const s = new RunSession(tiny, { gadget: GadgetId.Jetpack, checkpointsEnabled: false });
+    const s = new RunSession(tiny, { loadout: [GadgetId.Jetpack] });
+    s.player.pos.set(0, 0, -10);
+    s.step(go());
     s.player.pos.set(0, 0, -18);
     let finishes = 0;
     for (let t = 0; t < 3; t += DT) if (s.step(go()).includes(SessionEvent.Finished)) finishes++;
@@ -126,8 +147,6 @@ describe('finish', () => {
     s.step(go());
     expect(s.elapsed).toBe(time);
     expect(s.result?.seconds).toBe(time);
-    expect(s.result?.loadout[0]).toBe(GadgetId.Jetpack);
-    expect(s.result?.checkpointsEnabled).toBe(false);
     expect(s.result?.ghost.samples.length).toBeGreaterThan(0);
     // Coasting off the end afterwards keeps the result.
     for (let t = 0; t < 5; t += DT) s.step(go());
@@ -137,7 +156,7 @@ describe('finish', () => {
 
   it('a fall can never finish', () => {
     const course: CourseDefinition = { ...tiny, finish: { center: [0, -30, 0], size: [50, 4, 50] } };
-    const s = new RunSession(course, { checkpointsEnabled: false });
+    const s = new RunSession(course);
     const events: SessionEvent[] = [];
     for (let t = 0; t < 5; t += DT) events.push(...(s.step(go({ right: 1, forward: 0 })) as SessionEvent[]));
     expect(events).toContain(SessionEvent.Fell);
@@ -145,75 +164,47 @@ describe('finish', () => {
   });
 });
 
-describe('gadget order', () => {
-  it('clicking adds a gadget to the next free slot, and removes one already chosen', () => {
-    const s = new RunSession(tiny, { loadout: [GadgetId.Grapple, GadgetId.LaunchPad, GadgetId.Jetpack] });
-    expect(s.toggleGadget(GadgetId.Grapple)).toBe(true);
-    // The rest move up.
-    expect(s.loadout).toEqual([GadgetId.LaunchPad, GadgetId.Jetpack]);
-    expect(s.gadgets[0]?.id).toBe(GadgetId.LaunchPad);
-    s.toggleGadget(GadgetId.Grapple);
-    expect(s.loadout).toEqual([GadgetId.LaunchPad, GadgetId.Jetpack, GadgetId.Grapple]);
-    expect(s.loadout[1]).toBe(GadgetId.Jetpack);
+describe('kit', () => {
+  it("comes from the level's kit, with its charges", () => {
+    const kit = [
+      { gadget: GadgetId.Dash, charges: 1 },
+      { gadget: GadgetId.Grapple, charges: 4 },
+    ];
+    const s = new RunSession({ ...tiny, kit });
+    expect(s.loadout).toEqual([GadgetId.Dash, GadgetId.Grapple]);
+    expect(s.gadgets.map((g) => g.usageLabel)).toEqual(['x1', 'x4']);
+    // Kept through a retry.
+    s.restart();
+    expect(s.gadgets.map((g) => g.usageLabel)).toEqual(['x1', 'x4']);
   });
 
-  it('clearing empties every slot, only at the start line', () => {
-    const s = new RunSession(tiny, { loadout: [GadgetId.Grapple, GadgetId.LaunchPad] });
-    expect(s.clearGadgets()).toBe(true);
-    expect(s.loadout).toEqual([]);
-    expect(s.gadgets).toEqual([]);
-    expect(s.clearGadgets()).toBe(false);
-    s.toggleGadget(GadgetId.Jetpack);
-    s.step(go());
-    expect(s.clearGadgets()).toBe(false);
-    expect(s.loadout).toEqual([GadgetId.Jetpack]);
-  });
-
-  it('allows fewer than three gadgets, or none', () => {
-    const s = new RunSession(tiny, { loadout: [GadgetId.Jetpack] });
-    expect(s.loadout).toEqual([GadgetId.Jetpack]);
-    s.toggleGadget(GadgetId.Jetpack);
-    expect(s.loadout).toEqual([]);
-    expect(s.gadgets).toEqual([]);
-    s.step(go());
-    expect(s.state).toBe(AttemptState.Running);
-  });
-
-  it('locks once the clock starts', () => {
-    const s = new RunSession(tiny, { loadout: [GadgetId.Grapple, GadgetId.LaunchPad, GadgetId.Jetpack] });
-    s.step(go());
-    expect(s.toggleGadget(GadgetId.Grapple)).toBe(false);
-    expect(s.loadout[0]).toBe(GadgetId.Grapple);
-    expect(s.gadgets[0]?.id).toBe(GadgetId.Grapple);
-  });
-
-  it('a checkpoint respawn restores gadgets to how they were at that checkpoint', () => {
-    const s = new RunSession(tiny, { checkpointsEnabled: true, loadout: [GadgetId.Grapple, GadgetId.Jetpack] });
+  it('a respawn restores gadgets to how they were at that gate', () => {
+    const s = new RunSession(tiny, { loadout: [GadgetId.Grapple, GadgetId.Jetpack] });
     const jet = { ...idleInput(), use: [false, true] };
     s.step(go());
-    // Burn a little fuel, then reach the checkpoint.
+    // Burn a little fuel, then reach the gate.
     for (let i = 0; i < 30; i++) s.step(jet);
     s.player.pos.set(0, 0, -10);
     s.player.vel.set(0, 0, 0);
     s.step(idleInput());
-    expect(s.checkpoint).toBe(0);
-    const atCheckpoint = s.gadgets[1].used;
-    expect(atCheckpoint).toBeGreaterThan(0);
+    expect(s.gate).toBe(0);
+    const atGate = s.gadgets[1].used;
+    expect(atGate).toBeGreaterThan(0);
     // After it: burn more.
     for (let i = 0; i < 30; i++) s.step(jet);
     for (let i = 0; i < 120; i++) s.step(idleInput());
-    expect(s.gadgets[1].used).toBeGreaterThan(atCheckpoint);
-    // Fall: back to the checkpoint's state.
+    expect(s.gadgets[1].used).toBeGreaterThan(atGate);
+    // Fall: back to the gate's state.
     expect(stepUntil(s, go({ right: 1, forward: 0 }), SessionEvent.Fell)).toBe(true);
     expect(s.state).toBe(AttemptState.Running);
-    expect(s.gadgets[1].used).toBe(atCheckpoint);
+    expect(s.gadgets[1].used).toBe(atGate);
     // A full retry refills everything.
     s.restart();
     expect(s.gadgets.every((g) => g.remaining === 1)).toBe(true);
   });
 
-  it('a respawn before any checkpoint gives back the full start loadout', () => {
-    const s = new RunSession(tiny, { checkpointsEnabled: true, loadout: [GadgetId.Jetpack, GadgetId.Grapple] });
+  it('a respawn before any gate gives back every charge', () => {
+    const s = new RunSession(tiny, { loadout: [GadgetId.Jetpack, GadgetId.Grapple] });
     for (let i = 0; i < 30; i++) s.step({ ...idleInput(), use: [true] });
     for (let i = 0; i < 120; i++) s.step(idleInput());
     expect(s.gadgets[0].used).toBeGreaterThan(0);
@@ -227,7 +218,7 @@ describe('falling into the void', () => {
   const twoLevels: CourseDefinition = { ...tiny, pieces: [slab(0, 0, 0, 6, 6), slab(30, -40, 0, 6, 6)] };
 
   it('falls only at the kill boundary below the course: you can dip well below the platforms first', () => {
-    const s = new RunSession(twoLevels, { checkpointsEnabled: false });
+    const s = new RunSession(twoLevels);
     let lowest = Infinity;
     let fell = false;
     for (let t = 0; t < 10 && !fell; t += DT) {

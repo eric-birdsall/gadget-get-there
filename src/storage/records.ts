@@ -1,19 +1,14 @@
 import { type GhostData, isValidGhost } from '../game/ghost';
-import { isGadgetId } from '../gadgets/registry';
-import type { GadgetId } from '../gadgets/types';
 import { readJson, writeJson } from './settings';
 
-// Personal bests: one per level, with the gadget order used and the ghost.
+// Personal bests: one per level, with its ghost.
 
 const RECORDS_KEY = 'gadget-get-there.records';
-/** v1 kept one-gadget bests per checkpoint mode; those runs aren't comparable, so they're dropped. */
-const RECORDS_VERSION = 2;
+/** Up to v2, runs had other movement, chosen gadgets and optional checkpoints: not comparable, so they're dropped. */
+const RECORDS_VERSION = 3;
 
 export interface PersonalBest {
   seconds: number;
-  /** Gadget order used. */
-  loadout: GadgetId[];
-  checkpoints: boolean;
   /** Epoch ms. */
   date: number;
   ghost: GhostData | null;
@@ -27,8 +22,7 @@ function isValidBest(v: unknown): v is PersonalBest {
   return (
     typeof b.seconds === 'number' &&
     Number.isFinite(b.seconds) &&
-    b.seconds > 0 &&
-    Array.isArray(b.loadout)
+    b.seconds > 0
   );
 }
 
@@ -41,9 +35,6 @@ function load(): RecordTable {
     if (!isValidBest(best)) continue;
     out[level] = {
       seconds: best.seconds,
-      // Gadgets that no longer exist (rollerblades) drop out; the time stays.
-      loadout: best.loadout.filter(isGadgetId),
-      checkpoints: best.checkpoints === true,
       date: typeof best.date === 'number' ? best.date : 0,
       ghost: isValidGhost(best.ghost) ? best.ghost : null,
     };

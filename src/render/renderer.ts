@@ -26,7 +26,7 @@ import { BlobShadow, PlayerModel, type PlayerPose } from './playerModel';
 import { KillBoundary } from './killBoundary';
 import { SPACE_COLOR, SpaceBackdrop } from './space';
 import { killPlaneY } from '../game/session';
-import { CheckpointFlags, GhostView, GrappleMarker, MARKER_COLORS, PadViews, RopeView, finishGate } from './worldViews';
+import { GateFrames, GhostView, GrappleMarker, MARKER_COLORS, PadViews, RopeView, finishGate } from './worldViews';
 
 /** Everything the renderer needs to draw one frame. */
 export interface RenderFrame {
@@ -44,8 +44,8 @@ export interface RenderFrame {
   crouching: boolean;
   /** Legs tucked up in the air (crouch held while jumping). */
   tucking: boolean;
-  /** Sprint switched on. */
-  sprinting: boolean;
+  /** Running at (about) full speed or faster. */
+  fullRun: boolean;
   /** Mantle progress 0 … 1, or -1. */
   mantle: number;
   /** The wall being run on (its outward normal), or null. */
@@ -57,7 +57,7 @@ export interface RenderFrame {
   pad: Pad | null;
   padEquipped: boolean;
   padPreview: { pos: Vector3; normal: Vector3 } | null;
-  checkpointReached: number;
+  gatesPassed: number;
   ghost: GhostPose | null;
 }
 
@@ -87,8 +87,8 @@ export class Renderer {
   private readonly down = new Vector3(0, -1, 0);
   private readonly probe = new Vector3();
   private readonly hand = new Vector3();
-  private flags!: CheckpointFlags;
-  /** The course's pieces, checkpoint flags and finish gate: swapped out when the level changes. */
+  private flags!: GateFrames;
+  /** The course's pieces, gate frames and finish gate: swapped out when the level changes. */
   private courseGroup = new Group();
   private readonly grappleMarker = new GrappleMarker();
   private readonly rope = new RopeView(MARKER_COLORS.rope);
@@ -155,7 +155,7 @@ export class Renderer {
     this.course = course;
     this.courseGroup = new Group();
     this.buildCourse();
-    this.flags = new CheckpointFlags(course.checkpoints);
+    this.flags = new GateFrames(course.gates);
     this.courseGroup.add(this.flags.group, finishGate(course.finish));
     this.scene.add(this.courseGroup);
     this.killBoundary.setHeight(killPlaneY(boxes));
@@ -228,9 +228,9 @@ export class Renderer {
     // where it was by dropping the same amount.
     const drop = f.sliding || f.crouching ? 0.6 : f.tucking ? ABILITY_CONFIG.tuckLift : 0;
     this.view.pivotDrop += (drop - this.view.pivotDrop) * Math.min(1, dt * 10);
-    // Sprinting widens the view a few degrees.
-    this.view.fovBoost += ((f.sprinting ? CAMERA_CONFIG.sprintFovBoost : 0) - this.view.fovBoost) * Math.min(1, dt * 6);
-    this.player.setSprint(f.sprinting, dt);
+    // A full-speed run widens the view a few degrees.
+    this.view.fovBoost += ((f.fullRun ? CAMERA_CONFIG.runFovBoost : 0) - this.view.fovBoost) * Math.min(1, dt * 6);
+    this.player.setFullRun(f.fullRun, dt);
     this.view.update(dt, pose.feet, speed, f.yaw, f.pitch, this.boxes);
     this.player.setStance(f.sliding, f.crouching, f.mantle, dt, f.tucking);
     this.player.setWallRun(f.wallRunNormal, dt);
@@ -249,7 +249,7 @@ export class Renderer {
     this.hand.set(pose.feet.x, pose.feet.y + GRAPPLE_CONFIG.handHeight, pose.feet.z);
     this.rope.set(f.grappleRope ? this.hand : null, f.grappleRope);
     this.pads.update(dt, f.pad, f.padPreview, !!f.padPreview, f.padEquipped);
-    this.flags.setReached(f.checkpointReached);
+    this.flags.setReached(f.gatesPassed);
     this.ghost.update(dt, f.ghost, GRAPPLE_CONFIG.handHeight);
 
     // Keep the sun's shadow map centred on the player.

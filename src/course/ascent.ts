@@ -1,6 +1,6 @@
-import { GadgetId } from '../gadgets/types';
 import { SurfaceKind } from '../sim/collision';
 import { overhead, ramp, runWall, slab } from './build';
+import { INTERIM_KIT } from './kits';
 import type { CourseDefinition } from './types';
 
 /**
@@ -21,7 +21,7 @@ export const ascent: CourseDefinition = {
   environmentTheme: 'day',
   start: { pos: [0, 10, 4], yaw: 0 },
   medalThresholds: { goldSeconds: 21, silverSeconds: 26, bronzeSeconds: 36 },
-  availableGadgetIds: [GadgetId.Grapple, GadgetId.Jetpack, GadgetId.LaunchPad, GadgetId.Dash, GadgetId.Wingsuit],
+  kit: INTERIM_KIT,
   referenceTargetDurationSeconds: 40,
 
   pieces: [
@@ -63,7 +63,7 @@ export const ascent: CourseDefinition = {
     overhead(0, 48, -232, 10, 1.2, 3),
   ],
 
-  checkpoints: [
+  gates: [
     { center: [8, 15.5, -90], size: [48, 4, 20], respawn: { pos: [0, 14, -84], yaw: 0 } },
     { center: [4, 23.5, -135], size: [40, 4, 70], respawn: { pos: [0, 22, -106], yaw: 0 } },
     { center: [0, 35.5, -190], size: [24, 4, 40], respawn: { pos: [0, 34, -178], yaw: 0 } },

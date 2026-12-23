@@ -4,14 +4,13 @@ import { ABILITY_CONFIG, CAMERA_CONFIG, DT, MAX_FRAME_SECONDS } from './config';
 import { COURSES, courseById } from './course/courses';
 import { GrappleGadget, type GrappleTarget, assistedGrappleTarget, findGrappleTarget, handPosition } from './gadgets/grapple';
 import { LaunchPadGadget, padPlacement } from './gadgets/launchPad';
-import { DEFAULT_LOADOUT, isGadgetId } from './gadgets/registry';
 import { DashGadget } from './gadgets/dash';
 import { JetpackGadget } from './gadgets/jetpack';
 import { WingsuitGadget } from './gadgets/wingsuit';
-import { GadgetEvent, type GadgetId } from './gadgets/types';
+import { GadgetEvent } from './gadgets/types';
 import { type GhostPose, GhostPlayer } from './game/ghost';
 import { medalFor } from './game/medals';
-import { type AnyEvent, AttemptState, MAX_SLOTS, RunSession, type SessionInput, SessionEvent } from './game/session';
+import { type AnyEvent, AttemptState, RunSession, type SessionInput, SessionEvent } from './game/session';
 import { PadButton } from './input/gamepad';
 import { Action, InputManager, USE_ACTIONS, device } from './input/input';
 import { PadNav } from './ui/padNav';
@@ -36,17 +35,7 @@ const bindings = loadBindings();
 const padBindings = loadPadBindings();
 device.pad = padBindings;
 const records = new RecordStore();
-/** The saved gadget order (possibly empty). Gadgets that no longer exist drop out. */
-function savedLoadout(): GadgetId[] {
-  if (settings.loadout === '') return [];
-  const ids = [...new Set(settings.loadout.split(',').filter(isGadgetId))].slice(0, MAX_SLOTS);
-  return ids.length > 0 ? ids : [...DEFAULT_LOADOUT];
-}
-
-let session = new RunSession(course, {
-  loadout: savedLoadout(),
-  checkpointsEnabled: settings.checkpoints,
-});
+let session = new RunSession(course);
 const renderer = new Renderer(session.boxes, course);
 const input = new InputManager(renderer.canvas);
 input.setBindings(bindings);
@@ -83,7 +72,6 @@ function applySettings(): void {
   renderer.setTheme(worldTheme());
   hud.setDebugVisible(settings.showDebug);
   audio.setVolumes(settings.sfxVolume, settings.musicVolume);
-  session.setCheckpointsEnabled(settings.checkpoints);
   refreshCategory();
 }
 
@@ -106,9 +94,8 @@ function refreshCategory(): void {
         best: pb?.seconds ?? null,
         medal: pb ? medalFor(pb.seconds, c.medalThresholds) : null,
         thresholds: c.medalThresholds,
-        bestLoadout: pb?.loadout ?? null,
+        kit: c.kit,
         bestDate: pb?.date ?? null,
-        bestCheckpoints: pb?.checkpoints ?? null,
       };
     }),
     course.id,
@@ -116,14 +103,14 @@ function refreshCategory(): void {
   ghost = best?.ghost ? new GhostPlayer(best.ghost) : null;
 }
 
-/** Switches to another level, at its start line with the same gadgets. */
+/** Switches to another level, at its start line. */
 function selectLevel(id: string): void {
   const next = courseById(id);
   if (next.id === course.id) return;
   course = next;
   settings.level = course.id;
   saveSettings(settings);
-  session = new RunSession(course, { loadout: [...session.loadout], checkpointsEnabled: settings.checkpoints });
+  session = new RunSession(course);
   renderer.setCourse(session.boxes, course);
   hud.showResult(null);
   refreshCategory();
@@ -141,17 +128,7 @@ function refreshGadget(): void {
     session.gadgets.map((g) => g.usageLabel),
     ready,
   );
-  menu.setLoadout(session.loadout, !ready);
-}
-
-/** Add `id` to the next free slot, or take it out (from the menu). Mid-run, this restarts. */
-function toggleGadget(id: GadgetId): void {
-  if (session.state !== AttemptState.Ready) restart();
-  if (!session.toggleGadget(id)) return;
-  settings.loadout = session.loadout.join(',');
-  saveSettings(settings);
-  refreshGadget();
-  audio.play(Sfx.Select);
+  menu.setKit(course.kit);
 }
 
 /** Camera behind the player after any spawn. */
@@ -172,8 +149,6 @@ function finish(): void {
   const previous = records.best(course.id);
   const newBest = records.submit(course.id, {
     seconds: r.seconds,
-    loadout: r.loadout,
-    checkpoints: r.checkpointsEnabled,
     date: Date.now(),
     ghost: r.ghost,
   });
@@ -182,8 +157,6 @@ function finish(): void {
     medal: medalFor(r.seconds, course.medalThresholds),
     previousBest: previous?.seconds ?? null,
     newBest,
-    loadout: r.loadout,
-    checkpoints: r.checkpointsEnabled,
     thresholds: course.medalThresholds,
   });
   audio.play(newBest ? Sfx.PersonalBest : Sfx.Finish);
@@ -237,8 +210,11 @@ function handle(events: AnyEvent[]): void {
       case SessionEvent.Fell:
         audio.play(Sfx.Respawn);
         break;
-      case SessionEvent.CheckpointReached:
-        hud.showToast('Checkpoint');
+      case SessionEvent.GateMissed:
+        hud.showToast(`Gate ${session.gate + 2} missed · go back for it`, 2);
+        break;
+      case SessionEvent.GatePassed:
+        hud.showToast(`Gate ${session.gate + 1} of ${course.gates.length}`);
         audio.play(Sfx.Checkpoint);
         break;
       case SessionEvent.Finished:
@@ -308,18 +284,9 @@ const menu = new Menu(settings, bindings, padBindings, {
     enterPlay();
   },
   tuning: () => tuning.toggle(),
-  toggleGadget,
   selectLevel,
   levelPreviews: () => renderCoursePreviews(COURSES, worldTheme()),
   createFlyThrough: () => new FlyThrough(COURSES, worldTheme()),
-  clearGadgets: () => {
-    if (session.state !== AttemptState.Ready) restart();
-    if (!session.clearGadgets()) return;
-    settings.loadout = '';
-    saveSettings(settings);
-    refreshGadget();
-    audio.play(Sfx.Select);
-  },
   settingsChanged: applySettings,
   bindingsChanged: () => {
     input.setBindings(bindings);
@@ -434,16 +401,12 @@ input.onLockError = (switchedToFreeCursor) => {
 /** Crouch as a toggle (or held, by the setting). */
 const crouch = new CrouchToggle();
 
-/** A sprint press waiting for the next sim tick (frames can be shorter than a tick). */
-let sprintPending = false;
-
 function readInput(jumpPressed: boolean, usePressed: boolean[]): SessionInput {
   return {
     forward: input.moveForward,
     right: input.moveRight,
     yaw: input.yaw,
     jump: input.isHeld(Action.Jump) || jumpPressed,
-    sprint: sprintPending,
     crouch: crouch.held(settings.crouchMode === 'hold' ? 'hold' : 'toggle', input.isHeld(Action.Crouch)),
     use: USE_ACTIONS.map((a, i) => input.isHeld(a) || usePressed[i]),
     usePressed,
@@ -520,15 +483,12 @@ function frame(now: number): void {
     // Taps shorter than a tick still count, on the first tick of this frame.
     let jumpPressed = input.consumePress(Action.Jump);
     let usePressed = USE_ACTIONS.map((a) => input.consumePress(a));
-    // A toggle: one press is one switch, so it waits for a tick rather than being dropped.
-    if (input.consumePress(Action.Sprint)) sprintPending = true;
     if (input.consumePress(Action.Crouch)) crouch.press(session.player.grounded);
     accumulator += dt;
     while (accumulator >= DT) {
       prevFeet.copy(session.player.pos);
       handle(session.step(readInput(jumpPressed, usePressed)));
       crouch.afterTick(session.player);
-      sprintPending = false;
       jumpPressed = false;
       usePressed = USE_ACTIONS.map(() => false);
       accumulator -= DT;
@@ -550,6 +510,7 @@ function frame(now: number): void {
   const grappleTarget = !canHook ? null : input.device === 'pad' ? assistTarget : findGrappleTarget(session.boxes, aimOrigin, aimDir, p);
   const padPreview = canThrow ? padPlacement(session.boxes, aimOrigin, aimDir, p) : null;
   const showGhost = settings.ghost && ghost !== null;
+  const hSpeed = Math.hypot(p.vel.x, p.vel.z);
   renderer.render(paused ? 0 : dt, {
     pose: { feet: drawFeet, vel: p.vel, grounded: p.grounded },
     yaw: input.yaw,
@@ -562,7 +523,7 @@ function frame(now: number): void {
     sliding: p.stance === Stance.Slide,
     crouching: p.stance === Stance.Crouch,
     tucking: p.stance === Stance.Tuck,
-    sprinting: p.sprinting,
+    fullRun: p.stance === Stance.Stand && hSpeed >= CAMERA_CONFIG.runEffectSpeed,
     mantle: p.mantle ? p.mantle.t / ABILITY_CONFIG.mantleDuration : -1,
     wallRunNormal: p.wallRun?.normal ?? null,
     grappleTarget,
@@ -570,7 +531,7 @@ function frame(now: number): void {
     pad: pads?.pad ?? null,
     padEquipped: canThrow,
     padPreview,
-    checkpointReached: session.checkpoint,
+    gatesPassed: session.gate,
     ghost: showGhost ? ghost!.poseAt(session.elapsed, ghostPose) : null,
   });
   hud.setCrosshairLocked(grappleTarget !== null);
@@ -578,13 +539,12 @@ function frame(now: number): void {
   // The slide ring fills over the burst's slide time, and only glows when a burst is there to have.
   const charge = Math.min(1, p.slideTime / ABILITY_CONFIG.slideBurstMinSeconds);
   hud.setSlideCharge(p.stance === Stance.Slide ? (charge >= 1 && !burstAvailable(p) ? 0.98 : charge) : -1);
-  // Paused, the sprint effects rest (the stamina bar still shows).
-  hud.setStamina(p.stamina, p.sprinting && !paused);
+  hud.setSpeedLines(!paused && hSpeed >= CAMERA_CONFIG.streakSpeed);
   hud.update(session.state, session.elapsed);
   refreshGadget();
   hud.updateDebug({
     speed: p.vel.length(),
-    hSpeed: Math.hypot(p.vel.x, p.vel.z),
+    hSpeed,
     vSpeed: p.vel.y,
     grounded: p.grounded,
     state: session.state,

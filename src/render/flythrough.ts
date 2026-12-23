@@ -4,7 +4,7 @@ import { PREVIEW_HEIGHT, PREVIEW_WIDTH, type PreviewKit, buildCourseScene, dispo
 import type { Theme } from './theme';
 
 // The level picker's live preview: a camera flying a course from the start, through each
-// checkpoint, to the finish, on a loop. One small renderer for all courses, kept only while the
+// gate, to the finish, on a loop. One small renderer for all courses, kept only while the
 // picker is open; its canvas is moved over whichever card is hovered.
 
 /** One pass of a course, s. */
@@ -35,7 +35,7 @@ export class FlyThrough {
     this.kit = previewKit(theme);
     for (const course of courses) {
       const { scene } = buildCourseScene(course, this.kit);
-      const points = [course.start.pos, ...course.checkpoints.map((c) => c.respawn.pos), course.finish.center].map(
+      const points = [course.start.pos, ...course.gates.map((c) => c.respawn.pos), course.finish.center].map(
         ([x, y, z]) => new Vector3(x, y, z),
       );
       this.flights.set(course.id, { scene, path: new CatmullRomCurve3(points, false, 'centripetal') });

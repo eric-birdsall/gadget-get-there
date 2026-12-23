@@ -10,11 +10,10 @@ import {
   MeshBasicMaterial,
   MeshStandardMaterial,
   NearestFilter,
-  PlaneGeometry,
   RingGeometry,
   Vector3,
 } from 'three';
-import type { CheckpointDefinition, TriggerVolume } from '../course/types';
+import type { GateDefinition, TriggerVolume } from '../course/types';
 import type { Pad } from '../gadgets/launchPad';
 import { PlayerModel } from './playerModel';
 
@@ -23,8 +22,9 @@ const UP = new Vector3(0, 1, 0);
 
 export const MARKER_COLORS = {
   grappleTarget: '#7ff6ff',
-  checkpointIdle: '#ffffff',
-  checkpointReached: '#5dff9d',
+  gateIdle: '#8a90ad',
+  gateNext: '#7ff6ff',
+  gatesPassed: '#5dff9d',
   pad: '#ff8a3d',
   padPreview: '#ffffff',
   padInvalid: '#ff4d6d',
@@ -32,34 +32,36 @@ export const MARKER_COLORS = {
   ghostRope: '#bdf3ff',
 };
 
-/** A post with a flag beside each checkpoint's respawn point; the flag lights up once reached. */
-export class CheckpointFlags {
+/** A glowing frame round each gate: cyan for the next one to pass, white for later ones, green once passed. */
+export class GateFrames {
   readonly group = new Group();
-  private readonly flags: MeshStandardMaterial[] = [];
+  private readonly mats: MeshBasicMaterial[] = [];
 
-  constructor(checkpoints: readonly CheckpointDefinition[]) {
-    const pole = new MeshStandardMaterial({ color: '#2b2f45', roughness: 0.6 });
-    for (const cp of checkpoints) {
-      const [x, y, z] = cp.respawn.pos;
-      const post = new Mesh(new CylinderGeometry(0.08, 0.08, 4, 8), pole);
-      // Off to one side of the respawn spot, so it never blocks the camera after a respawn.
-      const side = cp.size[0] / 2 - 1;
-      post.position.set(x - side, y + 2, z);
-      post.castShadow = true;
-      const mat = new MeshStandardMaterial({ color: MARKER_COLORS.checkpointIdle, side: DoubleSide, emissive: '#000000' });
-      const flag = new Mesh(new PlaneGeometry(1.4, 0.9), mat);
-      flag.position.set(x - side + 0.75, y + 3.5, z);
-      this.flags.push(mat);
-      this.group.add(post, flag);
+  constructor(gates: readonly GateDefinition[]) {
+    for (const gate of gates) {
+      const [cx, cy, cz] = gate.center;
+      const [sx, sy, sz] = gate.size;
+      // The frame spans the trigger's wider horizontal side.
+      const alongZ = sz > sx;
+      const span = alongZ ? sz : sx;
+      const mat = new MeshBasicMaterial({ color: MARKER_COLORS.gateIdle });
+      this.mats.push(mat);
+      for (const s of [-1, 1]) {
+        const post = new Mesh(new BoxGeometry(0.5, sy, 0.5), mat);
+        post.position.set(cx + (alongZ ? 0 : (s * span) / 2), cy, cz + (alongZ ? (s * span) / 2 : 0));
+        this.group.add(post);
+      }
+      const top = new Mesh(new BoxGeometry(alongZ ? 0.5 : span + 0.5, 0.5, alongZ ? span + 0.5 : 0.5), mat);
+      top.position.set(cx, cy + sy / 2, cz);
+      this.group.add(top);
     }
+    this.setReached(-1);
   }
 
-  /** Lights every flag up to and including `reached` (-1 for none). */
+  /** `reached`: the last gate passed (-1 for none). */
   setReached(reached: number): void {
-    this.flags.forEach((m, i) => {
-      const on = i <= reached;
-      m.color.set(on ? MARKER_COLORS.checkpointReached : MARKER_COLORS.checkpointIdle);
-      m.emissive.set(on ? '#1d8f4e' : '#000000');
+    this.mats.forEach((m, i) => {
+      m.color.set(i <= reached ? MARKER_COLORS.gatesPassed : i === reached + 1 ? MARKER_COLORS.gateNext : MARKER_COLORS.gateIdle);
     });
   }
 }

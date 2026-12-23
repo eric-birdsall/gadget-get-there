@@ -20,17 +20,9 @@ function running(boxes: Box[] = [FLOOR], at = new Vector3()): PlayerState {
   return p;
 }
 
-/** Running, then sprinting at full sprint speed: fast enough to slide. */
-function sprinting(boxes: Box[] = [FLOOR], at = new Vector3()): PlayerState {
-  const p = running(boxes, at);
-  stepPlayer(p, { ...NO_INPUT, forward: 1, sprint: true }, boxes);
-  run(p, { forward: 1 }, 0.4, boxes);
-  return p;
-}
-
 describe('slide', () => {
-  it('starts at sprint speed with no burst of its own (the burst comes when the slide ends)', () => {
-    const p = sprinting();
+  it('starts from a full run with no burst of its own (the burst comes when the slide ends)', () => {
+    const p = running();
     const before = horizontalSpeed(p);
     stepPlayer(p, { ...NO_INPUT, forward: 1, crouch: true }, [FLOOR]);
     expect(p.stance).toBe(Stance.Slide);
@@ -39,11 +31,11 @@ describe('slide', () => {
   });
 
   it('glides with low drag, then drops to a crouch when slow', () => {
-    const p = sprinting();
+    const p = running();
     run(p, { forward: 1, crouch: true }, 1);
     expect(p.stance).toBe(Stance.Slide);
     // Low drag: still most of its speed after a second.
-    expect(horizontalSpeed(p)).toBeGreaterThan(A.sprintSpeed - A.slideFriction - 0.5);
+    expect(horizontalSpeed(p)).toBeGreaterThan(M.groundSpeed - A.slideFriction - 0.5);
     run(p, { forward: 1, crouch: true }, 8);
     expect(p.stance).toBe(Stance.Crouch);
     expect(horizontalSpeed(p)).toBeCloseTo(A.crouchSpeed, 1);
@@ -51,22 +43,22 @@ describe('slide', () => {
 
   it('gains a little speed down a slope, and keeps most of it on the flat', () => {
     const hill = [makeBox(ramp([0, 30, 0], [0, 0, -150], 10))];
-    const p = sprinting(hill, new Vector3(0, 29.9, -1));
+    const p = running(hill, new Vector3(0, 29.9, -1));
     const start = horizontalSpeed(p);
     run(p, { forward: 1, crouch: true }, 3, hill);
     expect(p.stance).toBe(Stance.Slide);
     // About 11° down: a slight gain, not a rush.
     expect(horizontalSpeed(p)).toBeGreaterThan(start + 1);
     expect(horizontalSpeed(p)).toBeLessThan(start + 4);
-    const flat = sprinting();
+    const flat = running();
     run(flat, { forward: 1, crouch: true }, 2);
-    expect(horizontalSpeed(flat)).toBeGreaterThan(A.sprintSpeed - 2 * A.slideFriction - 0.3);
+    expect(horizontalSpeed(flat)).toBeGreaterThan(M.groundSpeed - 2 * A.slideFriction - 0.3);
   });
 
   it('slides uphill too, slowing steadily all the way to a stop, then crouches', () => {
     // A flat run-up, then a slope up.
     const climb = [makeBox(slab(0, 0, 10, 40, 20)), makeBox(ramp([0, 0, 0], [0, 15, -100], 10))];
-    const p = sprinting(climb, new Vector3(0, 0, 8));
+    const p = running(climb, new Vector3(0, 0, 8));
     run(p, { forward: 1, crouch: true }, 0.6, climb);
     expect(p.stance).toBe(Stance.Slide);
     expect(p.pos.y).toBeGreaterThan(0.2);
@@ -92,7 +84,7 @@ describe('slide', () => {
   });
 
   it('jumping out keeps the slide speed and stands up', () => {
-    const p = sprinting();
+    const p = running();
     run(p, { forward: 1, crouch: true }, 0.2);
     const speed = horizontalSpeed(p);
     stepPlayer(p, { ...NO_INPUT, forward: 1, crouch: true, jump: true }, [FLOOR]);
@@ -103,7 +95,7 @@ describe('slide', () => {
 
   it('a slide over 1 s ends with a burst forward: jumping out or just standing up; a short slide does not', () => {
     const endSlide = (seconds: number, jump: boolean) => {
-      const p = sprinting();
+      const p = running();
       run(p, { forward: 1, crouch: true }, seconds);
       const before = horizontalSpeed(p);
       stepPlayer(p, { ...NO_INPUT, forward: 1, jump, crouch: false }, [FLOOR]);
@@ -119,7 +111,7 @@ describe('slide', () => {
       expect(long.gain).toBeGreaterThan(A.slideBurstSpeed - 0.5);
     }
     // The moment it becomes available is flagged once, for the HUD ring and chime.
-    const p = sprinting();
+    const p = running();
     let readyTicks = 0;
     for (let t = 0; t < A.slideBurstMinSeconds + 0.3; t += DT) {
       stepPlayer(p, { ...NO_INPUT, forward: 1, crouch: true }, [FLOOR]);
@@ -129,7 +121,7 @@ describe('slide', () => {
   });
 
   it('one burst per slide: jumping while holding slide bursts once, not again on the way up', () => {
-    const p = sprinting();
+    const p = running();
     run(p, { forward: 1, crouch: true }, A.slideBurstMinSeconds + 0.1);
     let bursts = 0;
     for (let t = 0; t < 0.5; t += DT) {
@@ -140,44 +132,19 @@ describe('slide', () => {
   });
 
   it('chaining slides levels off at the ceiling instead of speeding up forever', () => {
-    const p = sprinting();
-    p.stamina = 1;
+    const p = running();
     let top = 0;
     for (let i = 0; i < 4; i++) {
       run(p, { forward: 1, crouch: true }, A.slideBurstMinSeconds + 0.05);
       stepPlayer(p, { ...NO_INPUT, forward: 1 }, [FLOOR]);
       top = Math.max(top, horizontalSpeed(p));
-      // Keep stamina topped up: this checks the ceiling alone.
-      p.stamina = 1;
     }
     expect(top).toBeLessThanOrEqual(A.slideBurstCeiling + 1e-6);
     expect(top).toBeGreaterThan(A.slideBurstCeiling - 0.5);
   });
 
-  it('each burst costs stamina, and with too little left there is no burst (or ready glow)', () => {
-    const p = sprinting();
-    run(p, { forward: 1, crouch: true }, A.slideBurstMinSeconds + 0.05);
-    const before = p.stamina;
-    stepPlayer(p, { ...NO_INPUT, forward: 1 }, [FLOOR]);
-    expect(p.justSlideBurst).toBe(true);
-    expect(p.stamina).toBeCloseTo(before - A.slideBurstStamina, 2);
-
-    const q = sprinting();
-    q.stamina = A.slideBurstStamina / 2;
-    let ready = false;
-    for (let t = 0; t < A.slideBurstMinSeconds + 0.2; t += DT) {
-      stepPlayer(q, { ...NO_INPUT, forward: 1, crouch: true }, [FLOOR]);
-      if (q.justSlideReady) ready = true;
-    }
-    expect(ready).toBe(false);
-    const speed = horizontalSpeed(q);
-    stepPlayer(q, { ...NO_INPUT, forward: 1 }, [FLOOR]);
-    expect(q.justSlideBurst).toBe(false);
-    expect(horizontalSpeed(q)).toBeLessThan(speed + 1);
-  });
-
   it('a slide that slows into a crouch-walk loses its burst', () => {
-    const p = sprinting();
+    const p = running();
     run(p, { forward: 1, crouch: true }, 12);
     expect(p.stance).toBe(Stance.Crouch);
     stepPlayer(p, { ...NO_INPUT, forward: 1 }, [FLOOR]);
@@ -188,11 +155,11 @@ describe('slide', () => {
     // A bar from 1.1 m up, 6 m long.
     const bar = makeBox({ center: [0, 2.6, -8], size: [10, 3, 6] });
     const boxes = [FLOOR, bar];
-    const stand = sprinting(boxes, new Vector3(0, 0, 0));
+    const stand = running(boxes, new Vector3(0, 0, 0));
     run(stand, { forward: 1 }, 1, boxes);
     expect(stand.pos.z).toBeGreaterThan(-5);
 
-    const slide = sprinting(boxes, new Vector3(0, 0, 10));
+    const slide = running(boxes, new Vector3(0, 0, 10));
     // Let go of crouch while under the bar: still low until past it.
     let lowUnder = true;
     for (let t = 0; t < 1.5; t += DT) {
@@ -204,8 +171,9 @@ describe('slide', () => {
     expect(slide.stance).toBe(Stance.Stand);
   });
 
-  it('below sprint speed, crouch is a crouch-walk, not a slide', () => {
+  it('below a full run, crouch is a crouch-walk, not a slide', () => {
     const p = running();
+    p.vel.z = -(A.slideStartSpeed - 1);
     stepPlayer(p, { ...NO_INPUT, forward: 1, crouch: true }, [FLOOR]);
     expect(p.stance).toBe(Stance.Crouch);
   });
@@ -220,100 +188,10 @@ describe('slide', () => {
   });
 
   it('does not slide while on a grapple line', () => {
-    const p = sprinting();
+    const p = running();
     p.tethered = true;
     stepPlayer(p, { ...NO_INPUT, crouch: true }, [FLOOR]);
     expect(p.stance).toBe(Stance.Stand);
-  });
-});
-
-describe('sprint', () => {
-  /** One press of sprint (it toggles), running forward. */
-  const toggle = (p: PlayerState) => stepPlayer(p, { ...NO_INPUT, forward: 1, sprint: true }, [FLOOR]);
-
-  it('a press switches it on: faster running; another press switches it off', () => {
-    const p = running();
-    toggle(p);
-    expect(p.sprinting).toBe(true);
-    run(p, { forward: 1 }, 1);
-    expect(horizontalSpeed(p)).toBeCloseTo(A.sprintSpeed, 1);
-    toggle(p);
-    expect(p.sprinting).toBe(false);
-    run(p, { forward: 1 }, 1.5);
-    expect(horizontalSpeed(p)).toBeCloseTo(M.groundSpeed, 1);
-  });
-
-  it('drains stamina while running and stops when it runs out; it refills after a pause', () => {
-    const p = running();
-    toggle(p);
-    run(p, { forward: 1 }, A.sprintStaminaSeconds / 2);
-    expect(p.stamina).toBeCloseTo(0.5, 1);
-    run(p, { forward: 1 }, A.sprintStaminaSeconds / 2 + 0.1);
-    expect(p.stamina).toBe(0);
-    expect(p.sprinting).toBe(false);
-    // Too little to start again.
-    toggle(p);
-    expect(p.sprinting).toBe(false);
-    run(p, { forward: 1 }, A.sprintRegenDelay + A.sprintRegenSeconds + 0.1);
-    expect(p.stamina).toBe(1);
-  });
-
-  it('a slide holds sprint: still on, no stamina spent or refilled; you come out sprinting', () => {
-    const p = running();
-    toggle(p);
-    run(p, { forward: 1 }, 0.5);
-    const before = p.stamina;
-    run(p, { forward: 1, crouch: true }, 1.2);
-    expect(p.stance).toBe(Stance.Slide);
-    expect(p.sprinting).toBe(true);
-    expect(p.stamina).toBe(before);
-    stepPlayer(p, { ...NO_INPUT, forward: 1, jump: true }, [FLOOR]);
-    expect(p.justSlideBurst).toBe(true);
-    expect(p.sprinting).toBe(true);
-  });
-
-  it('stops when you stop moving or crouch-walk; no drain in the air', () => {
-    const p = running();
-    toggle(p);
-    run(p, {}, 0.1);
-    expect(p.sprinting).toBe(false);
-    // Too slow to slide: a crouch-walk, which ends sprint.
-    const q = createPlayer(new Vector3());
-    run(q, {}, 0.1);
-    stepPlayer(q, { ...NO_INPUT, forward: 1, sprint: true }, [FLOOR]);
-    run(q, { forward: 1, crouch: true }, 0.1);
-    expect(q.stance).toBe(Stance.Crouch);
-    expect(q.sprinting).toBe(false);
-    const r = running();
-    toggle(r);
-    stepPlayer(r, { ...NO_INPUT, forward: 1, jump: true }, [FLOOR]);
-    const before = r.stamina;
-    run(r, { forward: 1, jump: true }, 0.3);
-    expect(r.grounded).toBe(false);
-    expect(r.sprinting).toBe(true);
-    expect(r.stamina).toBe(before);
-  });
-
-  it('a jump while sprinting costs its share of stamina up front', () => {
-    const p = running();
-    toggle(p);
-    const before = p.stamina;
-    stepPlayer(p, { ...NO_INPUT, forward: 1, jump: true }, [FLOOR]);
-    expect(p.justJumped).toBe(true);
-    expect(p.stamina).toBeCloseTo(before - A.sprintJumpStamina, 2);
-  });
-
-  it('hopping on every landing runs it dry about as fast as running does', () => {
-    const p = running();
-    toggle(p);
-    // Jump tapped every other tick: each landing jumps again straight away.
-    let jumps = 0;
-    for (let t = 0, i = 0; t < A.sprintStaminaSeconds * 1.25; t += DT, i++) {
-      stepPlayer(p, { ...NO_INPUT, forward: 1, jump: i % 2 === 0 }, [FLOOR]);
-      if (p.justJumped) jumps++;
-    }
-    expect(jumps).toBeGreaterThan(3);
-    expect(p.sprinting).toBe(false);
   });
 });
 

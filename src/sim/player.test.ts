@@ -58,7 +58,8 @@ describe('ground movement', () => {
     const boxes = [FLOOR, makeBox(ramp([0, 0, -5], [0, 5, -25], 6)), makeBox(slab(0, 5, -35, 6, 20))];
     const p = standing(boxes);
     let airborneTicks = 0;
-    for (let t = 0; t < 4; t += DT) {
+    // Long enough to reach the top platform, not to run off its far end.
+    for (let t = 0; t < 3; t += DT) {
       stepPlayer(p, { ...NO_INPUT, forward: 1 }, boxes);
       if (!p.grounded) airborneTicks++;
     }

@@ -5,7 +5,7 @@ import { gauntlet } from './gauntlet';
 import { type Waypoint, runRoute } from './routeBot';
 
 // Gauntlet: every gadget can finish on the running line (round every obstacle), and the lines
-// through the obstacles beat it. Checkpoints off, so a fall would restart.
+// through the obstacles beat it.
 
 const START: Waypoint[] = [{ x: 0, z: -30 }];
 /** Round the open ends of both barriers. */
@@ -48,9 +48,9 @@ const SLIDE_LINE: Waypoint[] = [
   { x: 0, z: -72 },
   { x: 0, z: -86, crouch: true },
   ...STONES,
-  // Sprint across the island, then slide (sprinting ends) down the kicker, still sliding at the
+  // Run across the island, then slide down the kicker, still sliding at the
   // edge, so the jump is a slide-jump.
-  { x: 0, z: -122, sprint: true },
+  { x: 0, z: -122 },
   { x: 0, z: -128 },
   { x: 0, z: -150, crouch: true },
   { x: 0, z: -170 },
@@ -142,7 +142,7 @@ const JETPACK_LINE: Waypoint[] = [
 ];
 
 function run(gadget: GadgetId, route: Waypoint[]) {
-  const session = new RunSession(gauntlet, { gadget, checkpointsEnabled: false, unlimited: true });
+  const session = new RunSession(gauntlet, { loadout: [gadget], unlimited: true });
   return runRoute(session, route);
 }
 
@@ -171,11 +171,11 @@ describe('Gauntlet', () => {
     for (const [name, seconds] of results) if (name !== 'running line') expect(seconds, name).toBeLessThan(base);
   });
 
-  it('a running jump, even sprinting, does not clear the plunge (it takes a slide-jump or a gadget)', () => {
+  it('a running jump does not clear the plunge (it takes a slide-jump or a gadget)', () => {
     const upToKicker = SLIDE_LINE.findIndex((w) => w.z === -128);
     expect(upToKicker).toBeGreaterThan(0);
     const route: Waypoint[] = [...SLIDE_LINE.slice(0, upToKicker + 1), { x: 0, z: -170 }];
-    const r = runRoute(new RunSession(gauntlet, { loadout: [], checkpointsEnabled: true }), route, 20);
+    const r = runRoute(new RunSession(gauntlet, { loadout: [] }), route, 20);
     expect(r.falls).toBeGreaterThan(0);
   });
 });

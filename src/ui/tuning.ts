@@ -6,7 +6,8 @@ import { mergeKnown, readJson, writeJson } from '../storage/settings';
 // "Copy changed values" puts the changed numbers on the clipboard to paste back into config.ts.
 
 const TUNING_KEY = 'gadget-get-there.tuning';
-const TUNING_VERSION = 2;
+/** 3: the 13 m/s movement; tunings saved against the old numbers would undo it. */
+const TUNING_VERSION = 3;
 
 type Range = [number, number, number];
 type NumberRecord = Record<string, unknown>;

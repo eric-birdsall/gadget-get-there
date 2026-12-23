@@ -2,6 +2,33 @@
 
 Resolves the OPEN and PROPOSED items in `~/Documents/gadget_speedrun_game_spec.md` (v1.0). The spec stays the source of truth for everything not listed here.
 
+## Identity (decided 2026-12-23; overrides anything below or in the spec that disagrees)
+
+**Gadget Get There is a routing game for speedrunners.** Everyone gets the same few gadget charges, and there are more good places to use them than charges to spend. The best route, run well, wins.
+
+**Test for new ideas:** does it create a new decision about where to spend a charge? If not, leave it out.
+
+- **Mastery:** routing first, execution second.
+- **Gadgets:** Grapple, Dash Thruster and Launch Pad. Jetpack and Wingsuit are benched: no level hands them out, but their code and tests stay so they can come back once the first three are right.
+- **Kit:** each level sets its gadgets and how many charges of each. No loadout picking.
+- **Charges only save time.** Every level can be finished on foot, on a line that's fun in its own right.
+- **Balance:** a gadget behaves the same on every level. If it's too strong on a level, change its charges or the geometry; change the gadget only if it's a problem everywhere.
+- **Movement:** running is fast by default (13 m/s). No sprint and no stamina: charges are the only thing to budget. Slides, wall runs, wall jumps, mantles and tucks stay as they are until the new level shows what needs changing.
+- **Skips:** 2-3 gates per level, passed in order. Between gates, anything goes. Gates give split times.
+- **Falls:** back to the last gate (or the start) with the clock running and the charges you had there. No checkpoint setting. R restarts instantly.
+- **Goals:** medals, your own ghost, and a developer ghost unlocked at gold. Shareable ghosts later. No online leaderboards.
+- **Old records** are retired: they were set with movement that's gone.
+
+**First level:** one new 20-30 s level. Kit: 2 zips, 1 dash, 1 pad. Two gates, about 7 spots where a charge clearly saves time, and at least one spot where two charges together save more than apart. The Crossing, Ascent and Gauntlet are hidden until reworked.
+
+**It works if** after an hour of play two people have different best routes within about half a second of each other.
+
+**Build order**
+1. Movement: no sprint or stamina, 13 m/s running. **(built)** Then stop for a feel check.
+2. Rules: level-set kits, ordered gates, one fall rule. **(built)**
+3. The new level in plain blocks, played for an hour before any art. **(built, waiting for that hour)**
+4. Splits, medals and the developer ghost.
+
 ## Platform & tech
 - **Stack:** Vite + TypeScript + Three.js + Vitest, mirroring `../fps-go`. `npm run dev` locally; `npm run build` → static `dist/`.
 - **Physics:** custom kinematic character controller with a fixed-tick sim (no physics library). Swept capsule vs. boxes, ramps, wedges. Banked curves are built from angled segments.
@@ -340,3 +367,30 @@ Replaces the gadget in hand, switching (scroll, F, 1–5 mid-run) and auto-switc
 
 ### GitHub Pages
 - Pushing main deploys it to https://eric-birdsall.github.io/gadget-get-there/. While the city reskin lived on its own branch it was also published under /city/; that ended with the merge.
+
+## No sprint, no stamina (built)
+- Running speed is 13 m/s (was 10, or 13 sprinting). The sprint key and button, the stamina bar and all its costs are gone. Replaces every sprint and stamina rule above.
+- A slide still starts at 12.5 m/s, so from a full run. Its burst is limited only by the 1 s of sliding and the 17.5 m/s ceiling.
+- The old sprint lean, arm pump and wider view now come with a full-speed run. The speed streaks show only when you're going faster than you can run (burst, dash, zip, launch).
+
+## Kits, gates and one fall rule (built)
+Replaces picking gadgets, fixed budgets and the checkpoint setting.
+- **Kit:** each course lists its gadgets and charges (`kit`), in slot order. The menu shows them; pressing one opens its info. `USAGE_CONFIG` is now only the default for tests.
+- **Gates** (`gates`, once checkpoints) count only in order, and the finish only counts after all of them. Going through a later one says which gate was missed. Frames are cyan for the next gate, green once passed.
+- **Falls** always go back to the last gate (or the start) with the clock running and the charges you had there.
+- Records are version 3, so older bests and ghosts are dropped. Saved tunings are dropped too: they stored every number, so an old one would put running back to 10 m/s.
+- The Crossing, Ascent and Gauntlet are out of `COURSES`; their files and route tests stay, on an interim kit.
+
+## Crosstown, the first routing level (built in plain blocks)
+- Kit: 2 zips, 1 dash, 1 pad. Five spots, needing six charges to do them all, so at least two go unspent on:
+
+| Spot | On foot | With charges |
+|---|---|---|
+| The climb, 6.5 m up | ramp round the right | zip, or pad and mantle |
+| The gap, 26 m | round the left | zip or pad |
+| The hop, 19 m | round the right | dash, zip or pad |
+| The canyon, 55 m and 17 m down | a long way round the left | two charges together |
+| The drop, 28 m and 11.5 m down | ramp down the right | dash, zip or pad |
+
+- `crosstown.test.ts` runs a bot over all 122 ways of spending the kit: about 32 s on foot, each single charge saves roughly 2.2-3.7 s, and the best five routes land within about 0.5 s of each other (17.3-17.8 s). The bot is a guide to balance, not proof of it: people take corners and skips it never tries.
+- Medal times are placeholders.

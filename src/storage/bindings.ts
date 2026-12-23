@@ -21,9 +21,6 @@ export function loadBindings(): Bindings {
   const data = { ...(saved.data as Record<string, unknown>) };
   // Before per-slot use keys there was one "use gadget" key: it becomes slot 1's.
   if (!(Action.UseSlot1 in data) && 'gadget' in data) data[Action.UseSlot1] = data.gadget;
-  // Before sprint, Shift crouched. A crouch still on that old default moves to the new layout
-  // (Shift sprints, C crouches); one the player changed stays.
-  if (!(Action.Sprint in data) && sameKeys(data[Action.Crouch], ['ShiftLeft', 'ShiftRight'])) delete data[Action.Crouch];
   const fromSave = new Set<Action>();
   for (const a of Object.values(Action)) {
     const keys = data[a];
@@ -36,10 +33,6 @@ export function loadBindings(): Bindings {
   const taken = new Set([...fromSave].flatMap((a) => out[a]));
   for (const a of Object.values(Action)) if (!fromSave.has(a)) out[a] = out[a].filter((k) => !taken.has(k));
   return out;
-}
-
-function sameKeys(a: unknown, b: readonly string[]): boolean {
-  return Array.isArray(a) && a.length === b.length && a.every((k, i) => k === b[i]);
 }
 
 export function saveBindings(bindings: Bindings): void {
@@ -76,7 +69,7 @@ export function clearKey(bindings: Bindings, action: Action, index: number): voi
 // Controller buttons: one per action, saved apart from the keys.
 
 const PAD_BINDINGS_KEY = 'gadget-get-there.pad-bindings';
-/** 2 added sprint; a version 1 save gets sprint's default button if it's free. */
+/** 1 and 2 load the same way (2 had a sprint button, now ignored). */
 const PAD_BINDINGS_VERSION = 2;
 
 export function defaultPadBindings(): PadBindings {
@@ -98,8 +91,6 @@ export function loadPadBindings(): PadBindings {
       used.add(b);
     }
   }
-  const sprintButton = DEFAULT_PAD_BINDINGS[Action.Sprint];
-  if (saved.version === 1 && sprintButton !== undefined && !used.has(sprintButton)) out[Action.Sprint] = sprintButton;
   return out;
 }
 

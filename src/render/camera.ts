@@ -13,7 +13,7 @@ export class ThirdPersonCamera {
   baseFov: number = CAMERA_CONFIG.fieldOfView;
   /** Lowers the orbit pivot, e.g. while sliding, m. */
   pivotDrop = 0;
-  /** Extra field of view, degrees (sprinting widens the view); eased by the caller. */
+  /** Extra field of view, degrees (a full-speed run widens the view); eased by the caller. */
   fovBoost = 0;
 
   /** A quick widening that eases back (a burst of speed), degrees. */

@@ -50,6 +50,8 @@ export interface GadgetRuntime {
   readonly id: GadgetId;
   /** False in training: the gadget never runs out. */
   limited: boolean;
+  /** Charges (or seconds) for the run; the session sets it from the level's kit. */
+  budget: number;
   /** Share of this gadget's budget left, 1 … 0. */
   readonly remaining: number;
   /** Working right now (or just fired), for the HUD glow. */
@@ -64,15 +66,22 @@ export interface GadgetRuntime {
   resetTransientState(player: PlayerState): void;
   /** Stop whatever this gadget is doing right now (the grapple lets go of its rope). */
   unequip(player: PlayerState): void;
-  /** How much has been used (swings, launches, seconds…): saved at checkpoints, restored on respawn. */
+  /** How much has been used (swings, launches, seconds…): saved at gates, restored on respawn. */
   used: number;
+}
+
+/** One gadget in a level's kit: everyone gets the same ones. */
+export interface KitItem {
+  gadget: GadgetId;
+  /** Uses (zips, dashes, launches), or seconds for the jetpack and wingsuit. */
+  charges: number;
 }
 
 export interface GadgetDefinition {
   id: GadgetId;
   displayName: string;
-  /** Full budget, for the menu: '5s', 'x2'. */
-  budgetLabel: string;
+  /** What a kit's `charges` count for this gadget: uses, or seconds. */
+  unit: 'uses' | 'seconds';
   /** One sentence on what it does, for the menu's info modal. */
   summary: string;
   /** Label/value pairs for the menu's info modal. */

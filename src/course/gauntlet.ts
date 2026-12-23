@@ -1,6 +1,6 @@
-import { GadgetId } from '../gadgets/types';
 import { SurfaceKind } from '../sim/collision';
 import { overhead, ramp, runWall, slab, wall } from './build';
+import { INTERIM_KIT } from './kits';
 import type { CourseDefinition } from './types';
 
 /** A barrier across the track at `z`: slide under the slot in the middle, or run round the open ends. */
@@ -20,8 +20,8 @@ function barrier(z: number, top: number) {
  * 2. A 14 m gap down to a lower island: stepping stones round the right; or dash, glide,
  *    launch, swing or wall-run straight across.
  * 3. The plunge: a steep downhill kicker, then a 4 m drop over a 14 m gap. A ramp down the left; or
- *    sprint in, slide down the kicker and slide-jump (the burst carries you), dash, glide, launch
- *    or swing. A running jump, even sprinting, falls short.
+ *    run in, slide down the kicker and slide-jump (the burst carries you), dash, glide, launch
+ *    or swing. A running jump falls short.
  * 4. The corridor: a 24 m gap between two tall walls. A narrow bridge on the right; or wall-run
  *    and kick across, or swing.
  */
@@ -31,7 +31,7 @@ export const gauntlet: CourseDefinition = {
   environmentTheme: 'day',
   start: { pos: [0, 30, 4], yaw: 0 },
   medalThresholds: { goldSeconds: 21, silverSeconds: 26, bronzeSeconds: 36 },
-  availableGadgetIds: [GadgetId.Grapple, GadgetId.Jetpack, GadgetId.LaunchPad, GadgetId.Dash, GadgetId.Wingsuit],
+  kit: INTERIM_KIT,
   referenceTargetDurationSeconds: 32,
 
   pieces: [
@@ -67,7 +67,7 @@ export const gauntlet: CourseDefinition = {
     overhead(-12, 34, -200, 3, 1.2, 14),
   ],
 
-  checkpoints: [
+  gates: [
     { center: [0, 29.5, -124], size: [32, 4, 20], respawn: { pos: [0, 28, -118], yaw: 0 } },
     { center: [0, 21.5, -195], size: [32, 4, 70], respawn: { pos: [0, 20, -165], yaw: 0 } },
   ],

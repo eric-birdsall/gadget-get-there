@@ -2,7 +2,6 @@ import type { MedalThresholds } from '../course/types';
 import { GADGETS, gadgetDefinition } from '../gadgets/registry';
 import type { GadgetId } from '../gadgets/types';
 import { Medal } from '../game/medals';
-import { ABILITY_CONFIG } from '../config';
 import { AttemptState } from '../game/session';
 import { Action, type Bindings, USE_ACTIONS, device, keyName, useKeysName } from '../input/input';
 import { GADGET_ICONS } from './icons';
@@ -55,17 +54,8 @@ export interface FinishInfo {
   medal: Medal;
   previousBest: number | null;
   newBest: boolean;
-  loadout: GadgetId[];
-  checkpoints: boolean;
   thresholds: MedalThresholds;
 }
-
-/** Icons for a gadget order, left to right, for the finish card and menus. */
-export function loadoutIcons(loadout: readonly GadgetId[]): string {
-  return loadout.map((id) => `<span class="mini-icon" title="${gadgetDefinition(id).displayName}">${GADGET_ICONS[id]}</span>`).join('');
-}
-
-
 
 export class Hud {
   private readonly timer = el('timer');
@@ -76,10 +66,8 @@ export class Hud {
   private readonly slideRing = el('slide-ring');
   private readonly slideArc = document.querySelector<SVGCircleElement>('#slide-ring .arc')!;
   private lastSlideKey = -2;
-  private readonly stamina = el('stamina');
-  private readonly staminaFill = document.querySelector<HTMLElement>('#stamina .fill')!;
   private readonly speedLines = el('speed-lines');
-  private lastStaminaKey = -1;
+  private speedLinesOn = false;
   private readonly slots = el('slots');
   private readonly gadgetHint = el('gadget-hint');
   private readonly debug = el('debug');
@@ -112,7 +100,7 @@ export class Hud {
     el('controls-hint').textContent = pad
       ? `${keyName(b, Action.Retry)} retry · Menu pause`
       : `${keyName(b, Action.Retry)} retry · ${keyName(b, Action.ToggleGhost)} ghost · Esc pause`;
-    el('result-retry').textContent = `${keyName(b, Action.Retry)} to go again · ${pad ? 'Menu' : 'Esc'} to change gadgets`;
+    el('result-retry').textContent = `${keyName(b, Action.Retry)} to go again · ${pad ? 'Menu' : 'Esc'} for the menu`;
     this.lastGadgetKey = '';
     for (const slot of this.slotEls) delete slot.dataset.gadget;
   }
@@ -132,14 +120,14 @@ export class Hud {
   }
 
   /**
-   * The chosen gadgets in slot order, each with its use key, its budget left underneath and its
+   * The level's gadgets in slot order, each with its use key, its budget left underneath and its
    * outline counting down; glowing while it works, crossed out once used up.
    */
   setGadgets(loadout: readonly GadgetId[], active: readonly boolean[], remaining: readonly number[], labels: readonly string[], ready: boolean): void {
     const key = `${loadout.join()}|${active.join()}|${labels.join()}|${ready}`;
     if (key === this.lastGadgetKey) return;
     this.lastGadgetKey = key;
-    // Only chosen gadgets get a slot on screen.
+    // Only the level's gadgets get a slot on screen.
     this.slotEls.forEach((el, i) => el.classList.toggle('hidden', i >= loadout.length));
     loadout.forEach((id, i) => {
       const el = this.slotEls[i];
@@ -163,22 +151,17 @@ export class Hud {
     this.gadgetHint.textContent = !ready
       ? ''
       : loadout.length === 0
-        ? `No gadgets · ${device.current === 'pad' ? 'Menu' : 'Esc'} to pick some`
+        ? 'No gadgets on this level'
         : loadout.length === 1
           ? `${useKeysName(b, 1)} uses your gadget`
           : `${useKeysName(b, loadout.length)} use your gadgets`;
   }
 
-  /** Sprint stamina, upright just right of the crosshair: shown while sprinting or refilling, hidden when full. */
-  setStamina(stamina: number, sprinting: boolean): void {
-    const key = Math.round(stamina * 200) * 2 + (sprinting ? 1 : 0);
-    if (key === this.lastStaminaKey) return;
-    this.lastStaminaKey = key;
-    this.stamina.classList.toggle('show', sprinting || stamina < 0.999);
-    this.stamina.classList.toggle('sprinting', sprinting);
-    this.stamina.classList.toggle('low', stamina < ABILITY_CONFIG.sprintMinToStart);
-    this.speedLines.classList.toggle('show', sprinting);
-    this.staminaFill.style.transform = `scaleY(${stamina})`;
+  /** Streaks at the screen edges while going faster than you can run. */
+  setSpeedLines(on: boolean): void {
+    if (on === this.speedLinesOn) return;
+    this.speedLinesOn = on;
+    this.speedLines.classList.toggle('show', on);
   }
 
   /** Ring round the crosshair while sliding: 0…1 fills, 1 glows (jump now for a burst), −1 hides. */
@@ -229,7 +212,6 @@ export class Hud {
     } else {
       row('Personal best', formatTime(info.seconds));
     }
-    el('result-meta').innerHTML = `${loadoutIcons(info.loadout)}<span>checkpoints ${info.checkpoints ? 'on' : 'off'}</span>`;
     const t = info.thresholds;
     el('result-targets').textContent = `Gold ${t.goldSeconds}s · Silver ${t.silverSeconds}s · Bronze ${t.bronzeSeconds}s`;
   }

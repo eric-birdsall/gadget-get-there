@@ -110,6 +110,7 @@ export function assistedGrappleTarget(boxes: readonly Box[], aimOrigin: Vector3,
 export class GrappleGadget implements GadgetRuntime {
   readonly id = GadgetId.Grapple;
   limited = true;
+  budget = USAGE_CONFIG.grappleSwings;
   /** Where the rope is fixed while attached, else null. */
   point: Vector3 | null = null;
   /** Where the zip takes your hand: a little out from the surface, so your body arrives clear of it. */
@@ -121,7 +122,7 @@ export class GrappleGadget implements GadgetRuntime {
   used = 0;
 
   get usageLabel(): string {
-    return this.limited ? `x${Math.max(0, USAGE_CONFIG.grappleSwings - this.used)}` : '∞';
+    return this.limited ? `x${Math.max(0, this.budget - this.used)}` : '∞';
   }
 
   /** Another gadget cut the rope (or a mantle ended the swing): let go with no boost; the swing counts. */
@@ -131,7 +132,7 @@ export class GrappleGadget implements GadgetRuntime {
 
   /** Misses are free: only finished swings count. */
   get remaining(): number {
-    return this.limited ? Math.max(0, 1 - this.used / USAGE_CONFIG.grappleSwings) : 1;
+    return this.limited ? Math.max(0, 1 - this.used / this.budget) : 1;
   }
 
   get active(): boolean {

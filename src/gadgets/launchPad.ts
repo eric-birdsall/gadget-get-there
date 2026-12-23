@@ -35,6 +35,7 @@ export function padPlacement(boxes: readonly Box[], aimOrigin: Vector3, aimDir: 
 export class LaunchPadGadget implements GadgetRuntime {
   readonly id = GadgetId.LaunchPad;
   limited = true;
+  budget = USAGE_CONFIG.padLaunches;
   pad: Pad | null = null;
   /** Seconds since the last throw or launch, for the HUD glow. */
   private sinceUse = Infinity;
@@ -50,7 +51,7 @@ export class LaunchPadGadget implements GadgetRuntime {
   used = 0;
 
   get usageLabel(): string {
-    return this.limited ? `x${Math.max(0, USAGE_CONFIG.padLaunches - this.used)}` : '∞';
+    return this.limited ? `x${Math.max(0, this.budget - this.used)}` : '∞';
   }
 
   /** A thrown pad stays and keeps working. */
@@ -58,7 +59,7 @@ export class LaunchPadGadget implements GadgetRuntime {
 
   /** Re-throwing is free: only launches count. */
   get remaining(): number {
-    return this.limited ? Math.max(0, 1 - this.used / USAGE_CONFIG.padLaunches) : 1;
+    return this.limited ? Math.max(0, 1 - this.used / this.budget) : 1;
   }
 
   movement(base: MovementConfig): MovementConfig {

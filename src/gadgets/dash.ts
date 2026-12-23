@@ -15,6 +15,7 @@ const FLASH_SECONDS = 0.3;
 export class DashGadget implements GadgetRuntime {
   readonly id = GadgetId.Dash;
   limited = true;
+  budget = USAGE_CONFIG.dashes;
   /** Seconds since the last dash, for the trail effect; large when none. */
   sinceDash = Infinity;
 
@@ -26,11 +27,11 @@ export class DashGadget implements GadgetRuntime {
   private cooldown = 0;
 
   get remaining(): number {
-    return this.limited ? Math.max(0, 1 - this.used / USAGE_CONFIG.dashes) : 1;
+    return this.limited ? Math.max(0, 1 - this.used / this.budget) : 1;
   }
 
   get usageLabel(): string {
-    return this.limited ? `x${Math.max(0, USAGE_CONFIG.dashes - this.used)}` : '∞';
+    return this.limited ? `x${Math.max(0, this.budget - this.used)}` : '∞';
   }
 
   movement(base: MovementConfig): MovementConfig {

@@ -17,7 +17,6 @@ export const DEFAULT_BINDINGS: Bindings = {
   [Action.Right]: ['KeyD', 'ArrowRight'],
   [Action.Jump]: ['Space'],
   [Action.Crouch]: ['KeyC'],
-  [Action.Sprint]: ['ShiftLeft', 'ShiftRight'],
   [Action.UseSlot1]: ['KeyE'],
   [Action.UseSlot2]: ['KeyQ'],
   [Action.UseSlot3]: ['KeyF'],

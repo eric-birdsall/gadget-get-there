@@ -2,8 +2,7 @@ import { PadButton, type PadState } from '../input/gamepad';
 
 // Moving round the menus with the controller: the D-pad or left stick moves focus to the
 // nearest control in that direction (left/right adjusts a focused slider or dropdown), A presses
-// it, B goes back, Y opens a gadget's info. Each gadget is one stop: its small "i" button is
-// skipped (Y does its job), so it can't steal moves meant for the gadgets and levels around it.
+// it, B goes back.
 
 type Dir = 'up' | 'down' | 'left' | 'right';
 
@@ -51,7 +50,6 @@ export class PadNav {
     }
     if (edges.has(PadButton.A)) this.press();
     if (edges.has(PadButton.B)) this.h.back();
-    if (edges.has(PadButton.Y)) this.info();
     this.trackRoot();
     // Views that change (Back, a modal opening) move focus themselves: keep the highlight on it.
     const list = this.controls();
@@ -68,7 +66,7 @@ export class PadNav {
 
   private controls(): HTMLElement[] {
     return [...this.h.root().querySelectorAll<HTMLElement>('button, input, select')].filter(
-      (el) => visible(el) && !(el as HTMLButtonElement).disabled && !el.classList.contains('info-button'),
+      (el) => visible(el) && !(el as HTMLButtonElement).disabled,
     );
   }
 
@@ -81,13 +79,6 @@ export class PadNav {
     this.root = root;
     const back = this.lastIn.get(root);
     if (back && visible(back)) mark(back);
-  }
-
-  /** Y on a gadget: its info button. */
-  private info(): void {
-    const el = this.current(this.controls());
-    const button = el?.closest('.gadget-tile')?.querySelector<HTMLElement>('.info-button');
-    if (button) this.h.activate(button);
   }
 
   /** The control the controller is on: the marked one, else whatever has focus. */

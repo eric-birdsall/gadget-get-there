@@ -16,11 +16,8 @@ export interface Settings {
   musicVolume: number;
   sfxVolume: number;
   showDebug: boolean;
-  checkpoints: boolean;
   ghost: boolean;
   shadows: boolean;
-  /** Last gadget order, comma-separated, restored next visit. */
-  loadout: string;
   /** Last level played, by id. */
   level: string;
   /** What to play with: 'keys' (mouse and keyboard) or 'pad' (controller). The other is ignored. */
@@ -40,11 +37,9 @@ export const DEFAULT_SETTINGS: Settings = {
   musicVolume: 0.5,
   sfxVolume: 0.8,
   showDebug: false,
-  checkpoints: true,
   ghost: true,
   shadows: true,
-  loadout: 'grapple,jetpack,dash',
-  level: 'the-crossing',
+  level: 'crosstown',
   inputMode: 'keys',
   crouchMode: 'toggle',
   theme: 'city',

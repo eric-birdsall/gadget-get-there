@@ -14,7 +14,7 @@ export const PLAYER_SHAPE = {
 
 export const MOVEMENT_CONFIG = {
   /** Top running speed on flat ground, m/s. */
-  groundSpeed: 10,
+  groundSpeed: 13,
   /** How fast running reaches groundSpeed, m/s². */
   groundAcceleration: 80,
   /** How fast you stop with no input, m/s². */
@@ -63,24 +63,9 @@ export const MOVEMENT_CONFIG = {
 export const ABILITY_CONFIG = {
   /** Capsule height while sliding or crouching, m. */
   lowHeight: 0.9,
-  /** Sprint (toggled): top running speed while sprinting, m/s. */
-  sprintSpeed: 13,
-  /** Seconds of sprinting a full stamina bar gives (it drains only while sprint-running on the ground). */
-  sprintStaminaSeconds: 4,
-  /**
-   * A jump while sprinting costs this share of stamina: about what running through a jump's
-   * airtime (≈0.73 s) would, so hopping along drains it like running instead of for free.
-   */
-  sprintJumpStamina: 0.18,
-  /** After sprinting stops, stamina starts refilling after this long, s… */
-  sprintRegenDelay: 0.6,
-  /** …and refills from empty to full in this long, s. */
-  sprintRegenSeconds: 3,
-  /** Sprint can only be switched on with at least this share of stamina. */
-  sprintMinToStart: 0.2,
   /** Crouch held in the air tucks the legs up this far (the head stays put), so you clear this much more, m. */
   tuckLift: 0.5,
-  /** A slide only starts at sprint speed or faster (a little under, so a sprint always counts), m/s… */
+  /** A slide only starts at about full running speed (a little under, so a full run always counts), m/s… */
   slideStartSpeed: 12.5,
   /** …and once going, lasts until it drops below this (then it's a crouch-walk), m/s. */
   slideMinSpeed: 6,
@@ -100,10 +85,8 @@ export const ABILITY_CONFIG = {
   slideBurstMinSeconds: 1.0,
   /** …ends (stand up, jump, or off an edge; not slowing into a crouch) with this much more speed, the way you're steering, m/s. */
   slideBurstSpeed: 4.5,
-  /** …but never past this (sprint speed + the burst): chaining slides can't keep adding speed, m/s. */
+  /** …but never past this (running speed + the burst): chaining slides can't keep adding speed, m/s. */
   slideBurstCeiling: 17.5,
-  /** Each burst costs this share of sprint stamina, and needs at least that much in the bar. */
-  slideBurstStamina: 0.25,
   /** Ledge tops this far above the feet can be mantled, m. */
   mantleMinHeight: 0.5,
   mantleMaxHeight: 2.8,
@@ -165,8 +148,12 @@ export const CAMERA_CONFIG = {
   smoothing: 18,
   /** Vertical follow is softer so jumps don't bob the camera. */
   verticalSmoothing: 9,
-  /** Sprinting widens the view by this much, degrees. */
-  sprintFovBoost: 7,
+  /** Running at full speed widens the view by this much, degrees. */
+  runFovBoost: 7,
+  /** Counts as running at full speed from here, m/s. */
+  runEffectSpeed: 11.5,
+  /** Speed streaks show from here: faster than you can run, m/s. */
+  streakSpeed: 15,
   /** Without mouse capture: how close to the left/right edge (fraction of width) starts turning. */
   freeCursorEdgeZone: 0.12,
   /** Without mouse capture: turn rate with the cursor at or past the edge, radians/s. */
@@ -279,7 +266,7 @@ export const LAUNCH_PAD_CONFIG = {
   throwCooldown: 0.25,
 };
 
-/** Each gadget's budget per run. Fixed: the same on every level. */
+/** Each gadget's charges when no level kit sets them (tests and training). In play, the level's kit decides. */
 export const USAGE_CONFIG = {
   grappleSwings: 2,
   padLaunches: 1,

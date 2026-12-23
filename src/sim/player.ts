@@ -13,8 +13,6 @@ export interface PlayerInput {
   jump: boolean;
   /** Slide / crouch held. */
   crouch: boolean;
-  /** Sprint pressed this tick (it toggles). */
-  sprint?: boolean;
 }
 
 export const NO_INPUT: PlayerInput = { forward: 0, right: 0, yaw: 0, jump: false, crouch: false };
@@ -46,11 +44,6 @@ export interface PlayerState {
   groundNormal: Vector3;
   /** Seconds since last grounded, for coyote time. */
   airTime: number;
-  /** Sprint switched on. */
-  sprinting: boolean;
-  /** Sprint stamina, 0 … 1, and the seconds until it starts refilling. */
-  stamina: number;
-  staminaDelay: number;
   /** Seconds since jump was pressed, for jump buffering; Infinity when no press is pending. */
   jumpQueued: number;
   jumpHeld: boolean;
@@ -81,7 +74,7 @@ export interface PlayerState {
   justSlid: boolean;
   /** Set for the one tick a long slide ends with its burst of speed. */
   justSlideBurst: boolean;
-  /** Set for the one tick a slide's burst becomes available (long enough, and enough stamina). */
+  /** Set for the one tick a slide's burst becomes available (long enough, and not at the ceiling). */
   justSlideReady: boolean;
   justMantled: boolean;
   justWallRun: boolean;
@@ -95,9 +88,6 @@ export function createPlayer(pos: Vector3): PlayerState {
     grounded: false,
     groundNormal: new Vector3(0, 1, 0),
     airTime: 0,
-    sprinting: false,
-    stamina: 1,
-    staminaDelay: 0,
     jumpQueued: Infinity,
     jumpHeld: false,
     justJumped: false,
@@ -129,9 +119,6 @@ export function resetPlayer(p: PlayerState, pos: Vector3): void {
   p.grounded = false;
   p.groundNormal.set(0, 1, 0);
   p.airTime = 0;
-  p.sprinting = false;
-  p.stamina = 1;
-  p.staminaDelay = 0;
   p.jumpQueued = Infinity;
   p.justJumped = false;
   p.justLanded = false;
@@ -446,7 +433,7 @@ function updateStance(p: PlayerState, input: PlayerInput, boxes: readonly Box[])
   // Uphill, a slide carries on (slowing hard) right down to a stop; elsewhere it drops to a
   // crouch below slide speed.
   slideUphill = headingUphill(p, speed);
-  // Starting takes sprint speed; once going, a slide lasts down to slide speed (uphill, to a stop).
+  // Starting takes a full run; once going, a slide lasts down to slide speed (uphill, to a stop).
   const sliding = p.stance === Stance.Slide;
   const slideOn = sliding ? speed >= c.slideMinSpeed || (slideUphill && speed > c.slideStopSpeed) : speed >= c.slideStartSpeed;
   if (p.grounded && wantLow) next = slideOn ? Stance.Slide : Stance.Crouch;
@@ -478,8 +465,8 @@ function updateStance(p: PlayerState, input: PlayerInput, boxes: readonly Box[])
   // loses it. (A jump out of a slide is handled where the jump happens.)
   if (p.stance === Stance.Slide && next !== Stance.Slide && next !== Stance.Crouch && p.slideTime >= ready) slideBurst(p);
   p.slideTime = next === Stance.Slide && p.stance === Stance.Slide ? p.slideTime + DT : 0;
-  // The burst is ready once the slide is long enough and there's a burst to have (stamina, and
-  // not already at the ceiling); flagged once per slide, for the ring's glow and the chime.
+  // The burst is ready once the slide is long enough and there's a burst to have (not
+  // already at the ceiling); flagged once per slide, for the ring's glow and the chime.
   if (p.slideTime < ready) p.slideReadyFlagged = false;
   else if (!p.slideReadyFlagged && burstAvailable(p)) {
     p.justSlideReady = true;
@@ -489,41 +476,8 @@ function updateStance(p: PlayerState, input: PlayerInput, boxes: readonly Box[])
 }
 
 /**
- * Sprint: a press toggles it (on only with enough stamina). It drains stamina while running on
- * the ground, and each jump costs a share up front (see the jump), and switches off when stamina runs out, you stop moving, or you crouch. A slide holds
- * it: still on, nothing spent or refilled, so you come out of the slide sprinting.
- * Off, stamina refills after a short wait.
- */
-function updateSprint(p: PlayerState, input: PlayerInput): void {
-  const c = ABILITY_CONFIG;
-  if (input.sprint) p.sprinting = !p.sprinting && p.stamina >= c.sprintMinToStart;
-  const moving = wish.lengthSq() > 0;
-  const sliding = p.stance === Stance.Slide;
-  if (p.sprinting && (p.stance === Stance.Crouch || (p.grounded && !moving && !sliding) || p.stamina <= 0)) p.sprinting = false;
-  if (p.sprinting) {
-    if (p.grounded && moving && !sliding) p.stamina = Math.max(0, p.stamina - DT / c.sprintStaminaSeconds);
-    p.staminaDelay = c.sprintRegenDelay;
-    if (p.stamina <= 0) p.sprinting = false;
-  } else if (p.staminaDelay > 0) {
-    p.staminaDelay = Math.max(0, p.staminaDelay - DT);
-  } else {
-    p.stamina = Math.min(1, p.stamina + DT / c.sprintRegenSeconds);
-  }
-}
-
-const sprintCfg = { ...MOVEMENT_CONFIG };
-
-/** Running numbers while sprinting: a higher top speed, on top of whatever the gadget set. */
-function sprintConfig(cfg: MovementConfig): MovementConfig {
-  Object.assign(sprintCfg, cfg);
-  sprintCfg.groundSpeed = Math.max(cfg.groundSpeed, ABILITY_CONFIG.sprintSpeed);
-  return sprintCfg;
-}
-
-/**
  * A full slide's burst: extra speed the way you're steering (or straight on with no steer), up to
- * the burst ceiling and no further. It costs stamina; without enough, or already at the ceiling,
- * there's no burst and nothing is spent.
+ * the burst ceiling and no further.
  */
 function slideBurst(p: PlayerState): void {
   const c = ABILITY_CONFIG;
@@ -534,15 +488,12 @@ function slideBurst(p: PlayerState): void {
   if (!along || add <= 0.05) return;
   p.vel.x += along.x * add;
   p.vel.z += along.z * add;
-  p.stamina = Math.max(0, p.stamina - c.slideBurstStamina);
-  p.staminaDelay = c.sprintRegenDelay;
   p.justSlideBurst = true;
 }
 
-/** Enough stamina for a slide burst, and not already at its ceiling. */
+/** Not already at the slide burst's ceiling. */
 export function burstAvailable(p: PlayerState): boolean {
-  const c = ABILITY_CONFIG;
-  return p.stamina >= c.slideBurstStamina - 1e-9 && Math.hypot(p.vel.x, p.vel.z) < c.slideBurstCeiling - 0.05;
+  return Math.hypot(p.vel.x, p.vel.z) < ABILITY_CONFIG.slideBurstCeiling - 0.05;
 }
 
 /** On the ground and travelling up a slope (steeper than slideMaxRise along the travel). */
@@ -794,9 +745,7 @@ export function stepPlayer(p: PlayerState, input: PlayerInput, boxes: readonly B
 
   wishDirection(input, wish);
   updateStance(p, input, boxes);
-  updateSprint(p, input);
   cfg = stanceConfig(p, cfg);
-  if (p.sprinting) cfg = sprintConfig(cfg);
   capsuleHeight = stanceHeight(p.stance);
 
   const canJump = p.grounded || p.airTime <= cfg.coyoteTime;
@@ -816,12 +765,6 @@ export function stepPlayer(p: PlayerState, input: PlayerInput, boxes: readonly B
     p.airTime = cfg.coyoteTime + 1;
     p.jumpQueued = Infinity;
     p.justJumped = true;
-    // Sprint doesn't drain in the air, so a sprint jump pays for its airtime up front (a slide's
-    // burst has already paid). Run dry, sprint switches off next tick.
-    if (p.sprinting && !p.justSlideBurst) {
-      p.stamina = Math.max(0, p.stamina - ABILITY_CONFIG.sprintJumpStamina);
-      p.staminaDelay = ABILITY_CONFIG.sprintRegenDelay;
-    }
   }
 
   if (p.tethered || p.stance !== Stance.Stand) p.wallRun = null;

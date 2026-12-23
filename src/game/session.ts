@@ -3,7 +3,7 @@ import { CAMERA_CONFIG, DT, MOVEMENT_CONFIG, PLAYER_SHAPE, WORLD_CONFIG } from '
 import type { CourseDefinition, TriggerVolume } from '../course/types';
 import { GrappleGadget } from '../gadgets/grapple';
 import { LaunchPadGadget } from '../gadgets/launchPad';
-import { DEFAULT_LOADOUT, gadgetDefinition } from '../gadgets/registry';
+import { gadgetDefinition } from '../gadgets/registry';
 import { type GadgetContext, GadgetEvent, GadgetId, type GadgetRuntime } from '../gadgets/types';
 import { type Box, makeBox } from '../sim/collision';
 import { type MovementConfig, type PlayerInput, type PlayerState, createPlayer, resetPlayer, stepPlayer } from '../sim/player';
@@ -29,7 +29,9 @@ export enum SessionEvent {
   /** A jump out of a long slide gave its speed burst. */
   SlideBurst = 'slide-burst',
   Mantled = 'mantled',
-  CheckpointReached = 'checkpoint-reached',
+  GatePassed = 'gate-passed',
+  /** Went through a later gate (or the finish) without the next one. */
+  GateMissed = 'gate-missed',
   Finished = 'finished',
   /** The player was placed at a spawn point; views should snap rather than glide there. */
   Spawned = 'spawned',
@@ -50,9 +52,6 @@ export interface SessionInput extends PlayerInput {
 
 export interface RunResult {
   seconds: number;
-  /** Gadget order used. */
-  loadout: GadgetId[];
-  checkpointsEnabled: boolean;
   ghost: GhostData;
 }
 
@@ -110,19 +109,16 @@ export function inVolume(p: PlayerState, v: TriggerVolume): boolean {
 }
 
 export interface SessionOptions {
-  /** Gadget order: each gadget once. */
+  /** Tests and training: these gadgets, with their default charges, instead of the level's kit. */
   loadout?: GadgetId[];
-  /** Shortcut: this gadget in slot 1, the rest in default order. */
-  gadget?: GadgetId;
-  /** Training: gadgets never run out. */
+  /** Tests and training: gadgets never run out. */
   unlimited?: boolean;
-  checkpointsEnabled?: boolean;
   movement?: MovementConfig;
 }
 
 /**
- * One course being played: the player, the chosen gadgets, the attempt state machine, the
- * clock, checkpoints and the ghost recording.
+ * One course being played: the player, the level's gadgets, the attempt state machine, the
+ * clock, gates and the ghost recording.
  */
 export class RunSession {
   readonly boxes: Box[];
@@ -132,16 +128,17 @@ export class RunSession {
   /** Seconds since the attempt started, accumulated from sim ticks (never wall clock). */
   elapsed = 0;
   attempt = 0;
-  /** Index of the furthest checkpoint reached this attempt, or -1. */
-  checkpoint = -1;
-  /** Gadget order for the run (0 to MAX_SLOTS gadgets, each once). Locked once the clock starts. */
-  readonly loadout: GadgetId[];
-  /** One runtime per chosen gadget, alive for the whole run so budgets and thrown pads persist. */
+  /** Index of the last gate passed this attempt, or -1. */
+  gate = -1;
+  /** Inside a gate out of order right now, so it's reported once per pass. */
+  private atWrongGate = false;
+  /** Gadgets in slot order (0 to MAX_SLOTS, each once). */
+  readonly loadout: readonly GadgetId[];
+  /** One runtime per gadget, alive for the whole run so budgets and thrown pads persist. */
   gadgets: GadgetRuntime[] = [];
   private readonly unlimited: boolean;
-  /** Checkpoint rule for this attempt; a change mid-run waits in `queuedCheckpoints`. */
-  checkpointsEnabled: boolean;
-  queuedCheckpoints: boolean | null = null;
+  /** Charges by slot from the level's kit; null for each gadget's default. */
+  private readonly charges: number[] | null;
   /** Set on finishing. */
   result: RunResult | null = null;
   /** Direction the body faces, for the ghost: follows horizontal velocity. */
@@ -164,31 +161,30 @@ export class RunSession {
     this.startPos = new Vector3(...course.start.pos);
     this.player = createPlayer(this.startPos);
     this.unlimited = options.unlimited ?? false;
-    const order = options.loadout ?? DEFAULT_LOADOUT;
-    const picked = options.gadget ? [options.gadget, ...order.filter((g) => g !== options.gadget)] : [...order];
-    this.loadout = [...new Set(picked)].slice(0, MAX_SLOTS);
-    this.checkpointsEnabled = options.checkpointsEnabled ?? true;
+    this.charges = options.loadout ? null : course.kit.map((k) => k.charges);
+    this.loadout = [...new Set(options.loadout ?? course.kit.map((k) => k.gadget))].slice(0, MAX_SLOTS);
     this.restart();
   }
 
-  /** The runtime for one chosen gadget, by type, or null if it isn't in the loadout. */
+  /** The runtime for one gadget, by type, or null if this run doesn't have it. */
   find<T extends GadgetRuntime>(type: new () => T): T | null {
     return (this.gadgets.find((g) => g instanceof type) as T | undefined) ?? null;
   }
 
-  /** Gadget use as of the latest checkpoint (or the start). */
+  /** Gadget use as of the last gate (or the start). */
   private savedUse: number[] = [];
 
   private saveGadgets(): void {
     this.savedUse = this.gadgets.map((g) => g.used);
   }
 
-  /** Fresh runtimes (full budgets) for every chosen gadget. */
+  /** Fresh runtimes (full charges) for every gadget. */
   private refill(): void {
     for (const g of this.gadgets) g.resetTransientState(this.player);
-    this.gadgets = this.loadout.map((id) => {
+    this.gadgets = this.loadout.map((id, i) => {
       const g = gadgetDefinition(id).create();
       g.limited = !this.unlimited;
+      if (this.charges) g.budget = this.charges[i];
       return g;
     });
     this.saveGadgets();
@@ -201,48 +197,15 @@ export class RunSession {
     return e;
   }
 
-  /** At the start line: empty every slot. Returns false if nothing changed. */
-  clearGadgets(): boolean {
-    if (this.state !== AttemptState.Ready || this.loadout.length === 0) return false;
-    this.loadout.length = 0;
-    this.refill();
-    return true;
-  }
-
-  /**
-   * At the start line: a gadget not in the loadout goes into the next free slot; one already in
-   * it is removed, and the slots after it move up. Returns false if nothing changed.
-   */
-  toggleGadget(id: GadgetId): boolean {
-    if (this.state !== AttemptState.Ready) return false;
-    const at = this.loadout.indexOf(id);
-    if (at >= 0) this.loadout.splice(at, 1);
-    else if (this.loadout.length < MAX_SLOTS) this.loadout.push(id);
-    else return false;
-    this.refill();
-    return true;
-  }
-
-  /** Applies now at the start line; otherwise from the next attempt, so rules never change mid-run. */
-  setCheckpointsEnabled(enabled: boolean): void {
-    if (this.state === AttemptState.Ready) {
-      this.checkpointsEnabled = enabled;
-      this.queuedCheckpoints = null;
-    } else {
-      this.queuedCheckpoints = enabled === this.checkpointsEnabled ? null : enabled;
-    }
-  }
-
-  /** A fresh attempt from the start line: clock zeroed, checkpoints cleared, queued choices applied. */
+  /** A fresh attempt from the start line: clock zeroed, gates cleared, every charge back. */
   restart(): AnyEvent[] {
     // A full retry refills every gadget.
     this.refill();
-    if (this.queuedCheckpoints !== null) this.checkpointsEnabled = this.queuedCheckpoints;
-    this.queuedCheckpoints = null;
     resetPlayer(this.player, this.startPos);
     this.state = AttemptState.Ready;
     this.elapsed = 0;
-    this.checkpoint = -1;
+    this.gate = -1;
+    this.atWrongGate = false;
     this.result = null;
     this.facing = this.spawnYaw = this.course.start.yaw;
     this.recorder.reset();
@@ -250,17 +213,17 @@ export class RunSession {
     return [SessionEvent.Spawned];
   }
 
-  /** Back to the latest checkpoint (or the start) with the clock still running. */
+  /** Back to the last gate (or the start) with the clock still running. */
   private respawn(): void {
-    // Gadgets go back to how they were at that checkpoint (or the start).
+    // Gadgets go back to how they were at that gate (or the start).
     this.gadgets.forEach((g, i) => {
       g.resetTransientState(this.player);
       g.used = this.savedUse[i] ?? 0;
     });
-    const cp = this.checkpoint >= 0 ? this.course.checkpoints[this.checkpoint].respawn : null;
-    const pos = cp ? new Vector3(...cp.pos) : this.startPos;
+    const at = this.gate >= 0 ? this.course.gates[this.gate].respawn : null;
+    const pos = at ? new Vector3(...at.pos) : this.startPos;
     resetPlayer(this.player, pos);
-    this.facing = this.spawnYaw = cp ? cp.yaw : this.course.start.yaw;
+    this.facing = this.spawnYaw = at ? at.yaw : this.course.start.yaw;
     this.events.push(SessionEvent.Spawned);
   }
 
@@ -339,8 +302,7 @@ export class RunSession {
     if (this.hasFallen()) {
       this.events.push(SessionEvent.Fell);
       if (this.state === AttemptState.Finished) this.respawnAtFinish();
-      else if (this.state === AttemptState.Running && this.checkpointsEnabled) this.respawn();
-      else this.events.push(...this.restart());
+      else this.respawn();
     }
     return this.takeEvents();
   }
@@ -358,24 +320,23 @@ export class RunSession {
 
   private checkTriggers(): void {
     const p = this.player;
-    if (this.checkpointsEnabled) {
-      // Only checkpoints beyond the current one count, so backtracking never moves you back.
-      for (let i = this.checkpoint + 1; i < this.course.checkpoints.length; i++) {
-        if (inVolume(p, this.course.checkpoints[i])) {
-          this.checkpoint = i;
-          this.saveGadgets();
-          this.events.push(SessionEvent.CheckpointReached);
-        }
-      }
+    const { gates, finish } = this.course;
+    // Fast enough to go through two in one tick is impossible, but overlapping gates aren't.
+    while (this.gate + 1 < gates.length && inVolume(p, gates[this.gate + 1])) {
+      this.gate++;
+      this.saveGadgets();
+      this.events.push(SessionEvent.GatePassed);
     }
-    if (inVolume(p, this.course.finish)) {
+    const allPassed = this.gate === gates.length - 1;
+    const wrong = gates.some((g, i) => i > this.gate && inVolume(p, g)) || (!allPassed && inVolume(p, finish));
+    if (wrong && !this.atWrongGate) this.events.push(SessionEvent.GateMissed);
+    this.atWrongGate = wrong;
+    if (allPassed && inVolume(p, finish)) {
       this.state = AttemptState.Finished;
       this.recorder.sample(this.elapsed, p.pos, this.facing, this.ropePoint, true);
       for (const g of this.gadgets) g.resetTransientState(p);
       this.result = {
         seconds: this.elapsed,
-        loadout: [...this.loadout],
-        checkpointsEnabled: this.checkpointsEnabled,
         ghost: this.recorder.finish(),
       };
       this.events.push(SessionEvent.Finished);
