@@ -1,3 +1,4 @@
+import canopyUrl from './music/above-the-canopy.mp3';
 import gravityUrl from './music/gravity-let-go.mp3';
 import indigoUrl from './music/indigo-rooftops.mp3';
 import midnightUrl from './music/midnight-ascent.mp3';
@@ -43,6 +44,7 @@ const midi = (n: number) => 440 * 2 ** ((n - 69) / 12);
  * (the beat after its last), where the next comes in on the beat while this one rings out, s.
  */
 const TRACKS = [
+  { url: canopyUrl, start: 0.07, end: 179.38 },
   { url: gravityUrl, start: 0, end: 167.864 },
   { url: indigoUrl, start: 0.236, end: 173.34 },
   { url: midnightUrl, start: 0.07, end: 179.36 },

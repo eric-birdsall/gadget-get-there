@@ -429,7 +429,7 @@ Replaces picking gadgets, fixed budgets and the checkpoint setting.
 - They go slower than before (mouse from 0.1×, keys and stick from 0.2×). Defaults are still 1× until playtesting picks better ones.
 
 ## Music (built; replaces the procedural loop)
-- Six tracks in `src/audio/music/`: Gravity Let Go, Indigo Rooftops, Midnight Ascent, The Rooftop Gambit, The Rooftop Line and The Rooftop Swing. They're shuffled: all six play before any repeats. To add one, put it there and give its first and last beats in `audio.ts`.
+- Seven tracks in `src/audio/music/`: Above the Canopy, Gravity Let Go, Indigo Rooftops, Midnight Ascent, The Rooftop Gambit, The Rooftop Line and The Rooftop Swing. They're shuffled: all seven play before any repeats. To add one, put it there and give its first and last beats in `audio.ts`.
 - Each comes in on the beat the last one ends, over its ring-out.
 - It plays on through retries and falls, and holds its place while paused. The Music slider sets its volume.
 - Each file is about 4 MB: the first is fetched as the page loads, each other one shortly before it's due. If one can't load, the game plays on without it.
