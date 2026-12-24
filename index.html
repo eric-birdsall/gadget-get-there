@@ -276,6 +276,10 @@
       button:disabled { opacity: 0.4; cursor: default; }
       .mini-icon { display: inline-block; width: 18px; height: 18px; margin: 0 2px; vertical-align: -4px; }
       #pbs { margin: 6px 0 16px; font-size: 15px; color: var(--muted); line-height: 1.6; }
+      #turn-speed { display: grid; gap: 6px; }
+      #turn-speed label { display: grid; grid-template-columns: 84px 1fr 48px; gap: 10px; align-items: center; font-size: 14px; font-weight: 400; letter-spacing: 0; text-transform: none; color: inherit; opacity: 1; }
+      #turn-speed label.hidden { display: none; }
+      #turn-speed output { text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); }
       #settings { text-align: left; }
       #settings .row { margin-top: 14px; }
       #settings h3 { margin: 10px 0 10px; font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; color: #7ff6ff; opacity: 0.8; text-align: left; }
@@ -360,6 +364,13 @@
           <button id="menu-level" class="level-button" aria-haspopup="dialog">
             <span class="lv-name"></span><span class="lv-best"></span><span class="lv-chev" aria-hidden="true">›</span>
           </button>
+          <!-- Here rather than in Settings, so it's quick to try a change between runs. -->
+          <span class="field-label">Turn speed</span>
+          <div id="turn-speed">
+            <label data-for="keys">Mouse <input id="set-sensitivity" type="range" min="0.1" max="3" step="0.05" /><output></output></label>
+            <label data-for="keys">Look keys <input id="set-key-look" type="range" min="0.2" max="2" step="0.05" /><output></output></label>
+            <label data-for="pad">Right stick <input id="set-pad-look" type="range" min="0.2" max="2" step="0.05" /><output></output></label>
+          </div>
         </div>
         <div id="menu-gadgets"></div>
         <p id="menu-gadgets-hint">Everyone gets the same charges. Where you spend them is up to you.</p>
@@ -384,8 +395,6 @@
               <option value="hold">Hold</option>
             </select>
           </label>
-          <label>Mouse sensitivity <input id="set-sensitivity" type="range" min="0.2" max="3" step="0.05" /><output></output></label>
-          <label>Keyboard look speed <input id="set-key-look" type="range" min="0.4" max="2" step="0.05" /><output></output></label>
           <label class="check">Level the view after looking up/down with keys <input id="set-auto-level" type="checkbox" /></label>
           <label class="check">Invert look <input id="set-invert" type="checkbox" /></label>
           <div class="row"><button id="open-controls">Key bindings</button></div>

@@ -68,6 +68,7 @@ function applySettings(): void {
   input.invertY = settings.invertY;
   setInputMode(settings.inputMode === 'pad' ? 'pad' : 'keys');
   input.keyLookSpeed = settings.keyLookSpeed;
+  input.padLookSpeed = settings.padLookSpeed;
   input.autoLevel = settings.autoLevel;
   renderer.view.baseFov = settings.fov;
   renderer.setShadows(settings.shadows);

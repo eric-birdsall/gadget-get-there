@@ -62,6 +62,8 @@ export class InputManager {
   invertY = false;
   /** Keyboard look: turn-speed multiplier, and easing back to level after looking up/down. */
   keyLookSpeed = 1;
+  /** The controller's right stick: turn-speed multiplier. */
+  padLookSpeed = 1;
   autoLevel = true;
   private keyLook: KeyLookState = newKeyLookState();
   bindings: Bindings = DEFAULT_BINDINGS;
@@ -250,7 +252,7 @@ export class InputManager {
       },
       this,
       dt,
-      { speed: this.keyLookSpeed, invertY: this.invertY, autoLevel: this.autoLevel },
+      { speed: device.current === 'pad' ? this.padLookSpeed : this.keyLookSpeed, invertY: this.invertY, autoLevel: this.autoLevel },
     );
     this.yaw = view.yaw;
     this.pitch = view.pitch;

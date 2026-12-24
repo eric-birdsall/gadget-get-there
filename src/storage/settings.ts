@@ -9,6 +9,8 @@ export interface Settings {
   invertY: boolean;
   /** Keyboard look turn speed, ×. */
   keyLookSpeed: number;
+  /** Controller right-stick turn speed, ×. */
+  padLookSpeed: number;
   /** After looking up/down with keys, ease back to level. */
   autoLevel: boolean;
   /** Base field of view, degrees; it still widens with speed. */
@@ -33,6 +35,7 @@ export const DEFAULT_SETTINGS: Settings = {
   sensitivity: 1,
   invertY: false,
   keyLookSpeed: 1,
+  padLookSpeed: 1,
   autoLevel: true,
   fov: 75,
   musicVolume: 0.5,
@@ -78,6 +81,8 @@ export function loadSettings(): Settings {
   const saved = readJson(SETTINGS_KEY) as { version?: number; data?: unknown } | null;
   if (!saved || saved.version !== SETTINGS_VERSION) return { ...DEFAULT_SETTINGS };
   const settings = mergeKnown(DEFAULT_SETTINGS, saved.data);
+  // The controller used to share the keyboard's turn speed.
+  if ((saved.data as { padLookSpeed?: unknown } | null)?.padLookSpeed === undefined) settings.padLookSpeed = settings.keyLookSpeed;
   // It used to be on or off.
   if ((saved.data as { ghost?: unknown } | null)?.ghost === false) settings.ghost = 'off';
   return settings;

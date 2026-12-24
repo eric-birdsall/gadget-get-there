@@ -104,6 +104,14 @@ describe('personal bests', () => {
     expect(new RecordStore().best('c')).toMatchObject({ seconds: 31, splits: [] });
   });
 
+  it('the controller starts from the turn speed it used to share with the keyboard', () => {
+    const save = (data: object) => localStorage.setItem('gadget-get-there.settings', JSON.stringify({ version: 1, data }));
+    save({ keyLookSpeed: 0.6 });
+    expect(loadSettings().padLookSpeed).toBe(0.6);
+    save({ keyLookSpeed: 0.6, padLookSpeed: 1.4 });
+    expect(loadSettings()).toMatchObject({ keyLookSpeed: 0.6, padLookSpeed: 1.4 });
+  });
+
   it('the old ghost on/off setting carries over', () => {
     const save = (ghost: unknown) => localStorage.setItem('gadget-get-there.settings', JSON.stringify({ version: 1, data: { ghost } }));
     save(false);

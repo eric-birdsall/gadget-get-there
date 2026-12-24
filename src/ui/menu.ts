@@ -102,9 +102,10 @@ const STICK_ROWS: Partial<Record<Action, string>> = {
 
 const actionLabel = (a: Action) => CONTROL_GROUPS.flatMap((g) => g.rows).find(([x]) => x === a)?.[1] ?? a;
 
-type NumberKey = 'sensitivity' | 'keyLookSpeed' | 'fov' | 'musicVolume' | 'sfxVolume';
+type NumberKey = 'sensitivity' | 'keyLookSpeed' | 'padLookSpeed' | 'fov' | 'musicVolume' | 'sfxVolume';
 type BoolKey = 'invertY' | 'autoLevel' | 'shadows';
 
+const times = (v: number) => `${v.toFixed(2)}×`;
 const percent = (v: number) => `${Math.round(v * 100)}%`;
 
 /** The pause/start overlay: shown whenever the mouse isn't captured. */
@@ -152,8 +153,9 @@ export class Menu {
       if (e.target === e.currentTarget) this.closeInfo();
     });
 
-    this.slider('set-sensitivity', 'sensitivity', (v) => v.toFixed(2));
-    this.slider('set-key-look', 'keyLookSpeed', (v) => `${v.toFixed(2)}×`);
+    this.slider('set-sensitivity', 'sensitivity', times);
+    this.slider('set-key-look', 'keyLookSpeed', times);
+    this.slider('set-pad-look', 'padLookSpeed', times);
     this.checkbox('set-auto-level', 'autoLevel');
     this.slider('set-fov', 'fov', (v) => `${v}°`);
     this.slider('set-music', 'musicVolume', percent);
@@ -298,11 +300,12 @@ export class Menu {
     el('info-modal').classList.add('hidden');
   }
 
-  /** Lights the Play-with button for the current choice (also after it changes by use). */
+  /** Lights the Play-with button for the current choice (also after it changes by use), and shows its turn speeds. */
   syncInputToggle(): void {
     for (const b of el('input-toggle').querySelectorAll<HTMLButtonElement>('button')) {
       b.setAttribute('aria-checked', String(b.dataset.mode === this.settings.inputMode));
     }
+    for (const l of el('turn-speed').querySelectorAll<HTMLElement>('label')) l.classList.toggle('hidden', l.dataset.for !== this.settings.inputMode);
   }
 
   /** The levels, each with its record, and which is being played: the Level button and the picker. */

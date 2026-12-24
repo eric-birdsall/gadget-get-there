@@ -422,3 +422,8 @@ Replaces picking gadgets, fixed budgets and the checkpoint setting.
 - Made in code (`src/render/courier.ts`), no model files: parts are lofted from cross-sections and skinned to a 17-bone skeleton. Feet follow targets solved with two-bone IK, so knees and ankles bend properly.
 - Own poses for sprint, leap, tuck, slide, crouch, mantle, wall run and glide. On a zip the right arm reaches along the rope, and the rope comes from the hand.
 - Look only: the capsule and physics are unchanged. The ghosts wear it too. Space keeps the astronaut.
+
+## Turn speed on the pause screen (built)
+- The sliders sit on the pause menu itself, not in Settings, so they're quick to change between runs (or mid-run: Esc, adjust, Resume). Saved per player.
+- Only the ones for the device being played with show: Mouse and Look keys, or Right stick. The controller has its own speed now; it starts from the keyboard's, which it used to share.
+- They go slower than before (mouse from 0.1×, keys and stick from 0.2×). Defaults are still 1× until playtesting picks better ones.
