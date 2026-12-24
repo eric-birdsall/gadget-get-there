@@ -9,6 +9,7 @@ import { type GadgetContext, GadgetEvent, GadgetId, type GadgetRuntime } from '.
 import { type Box, makeBox } from '../sim/collision';
 import { type MovementConfig, type PlayerInput, type PlayerState, createPlayer, resetPlayer, stepPlayer } from '../sim/player';
 import { type GhostData, GhostRecorder } from './ghost';
+import { type PracticeSpot, legAt } from './practice';
 
 export enum AttemptState {
   /** At the start line; the clock starts on the first movement or gadget input. */
@@ -147,6 +148,8 @@ export class RunSession {
   private readonly unlimited: boolean;
   /** Charges by slot from the level's kit; null for each gadget's default. */
   private readonly charges: number[] | null;
+  /** Practising: every restart and fall starts here with full charges, and nothing is timed. Set it, then restart(). */
+  practice: PracticeSpot | null = null;
   /** Set on finishing. */
   result: RunResult | null = null;
   /** Direction the body faces, for the ghost: follows horizontal velocity. */
@@ -206,25 +209,30 @@ export class RunSession {
     return e;
   }
 
-  /** A fresh attempt from the start line: clock zeroed, gates cleared, every charge back. */
+  /** A fresh attempt from the start line (or the practice spot): clock zeroed, gates cleared, every charge back. */
   restart(): AnyEvent[] {
     // A full retry refills every gadget.
     this.refill();
-    resetPlayer(this.player, this.startPos);
+    resetPlayer(this.player, this.practice?.pos ?? this.startPos);
     this.state = AttemptState.Ready;
     this.elapsed = 0;
-    this.gate = -1;
+    // Practising part-way round, the gates before the spot count as passed.
+    this.gate = this.practice ? legAt(this.course, this.practice.pos) - 1 : -1;
     this.splits = [];
     this.atWrongGate = false;
     this.result = null;
-    this.facing = this.spawnYaw = this.course.start.yaw;
+    this.facing = this.spawnYaw = this.practice?.yaw ?? this.course.start.yaw;
     this.recorder.reset();
     this.attempt++;
     return [SessionEvent.Spawned];
   }
 
-  /** Back to the last gate (or the start) with the clock still running. */
+  /** Back to the last gate (or the start) with the clock still running; practising, a fresh start from the spot. */
   private respawn(): void {
+    if (this.practice) {
+      this.events.push(...this.restart());
+      return;
+    }
     // Gadgets go back to how they were at that gate (or the start).
     this.gadgets.forEach((g, i) => {
       g.resetTransientState(this.player);
@@ -294,7 +302,7 @@ export class RunSession {
 
     const p = this.player;
     if (Math.hypot(p.vel.x, p.vel.z) > 0.5) this.facing = Math.atan2(-p.vel.x, -p.vel.z);
-    if (this.state === AttemptState.Running) this.elapsed += DT;
+    if (this.state === AttemptState.Running && !this.practice) this.elapsed += DT;
     if (p.justJumped) this.events.push(SessionEvent.Jumped);
     if (p.justLanded) this.events.push(SessionEvent.Landed);
     if (p.justSlid) this.events.push(SessionEvent.SlideStarted);
@@ -304,7 +312,8 @@ export class RunSession {
     if (p.justWallRun) this.events.push(SessionEvent.WallRunStarted);
     if (p.justWallJumped) this.events.push(SessionEvent.WallJumped);
 
-    if (this.state === AttemptState.Running) {
+    if (this.practice) this.practiseGates();
+    else if (this.state === AttemptState.Running) {
       this.recorder.sample(this.elapsed, p.pos, this.facing, this.ropePoint);
       this.checkTriggers();
     }
@@ -326,6 +335,14 @@ export class RunSession {
   private cutRope(grapple: GrappleGadget): void {
     grapple.unequip(this.player);
     this.events.push(GadgetEvent.GrappleReleased);
+  }
+
+  /** Practising: gates still light up as you pass them, but there are no splits, misses or finish. */
+  private practiseGates(): void {
+    const next = this.course.gates[this.gate + 1];
+    if (!next || !inVolume(this.player, next)) return;
+    this.gate++;
+    this.events.push(SessionEvent.GatePassed);
   }
 
   private checkTriggers(): void {

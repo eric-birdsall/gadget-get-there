@@ -225,20 +225,38 @@
       .kit-card .charges { align-self: start; font-size: 18px; font-weight: 800; color: #fff; }
 
       /* Gadget info modal, over the menu. */
-      #info-modal, #level-modal {
+      #info-modal, #level-modal, #practice-modal {
         position: fixed; inset: 0; z-index: 12; display: flex; align-items: center; justify-content: center;
         background: rgba(4, 5, 14, 0.6);
       }
-      #info-modal .card, #level-modal .card {
+      #info-modal .card, #level-modal .card, #practice-modal .card {
         position: relative; width: min(420px, calc(100vw - 48px)); box-sizing: border-box; padding: 26px 26px 22px;
         border-radius: 16px; text-align: left; color: #e8ecf8;
         background: linear-gradient(160deg, #1d2246, #10132b); box-shadow: 0 0 0 1px rgba(127, 246, 255, 0.25), 0 24px 60px rgba(0, 0, 0, 0.6);
       }
-      #info-close, #level-close {
+      #info-close, #level-close, #practice-close {
         position: absolute; top: 12px; right: 12px; flex: none; width: 32px; height: 32px; padding: 0;
         border-radius: 50%; font-size: 20px; line-height: 1;
       }
       #info-body .icon-square { width: 72px; height: 72px; margin-bottom: 12px; }
+
+      /* Practice: the level from above, its surfaces to click, the spot and the way it faces. */
+      #practice-modal .card { width: min(1200px, calc(100vw - 48px)); max-height: calc(100vh - 48px); overflow-y: auto; }
+      #practice-modal h2 { margin: 0 0 8px; font-size: 24px; }
+      #practice-modal p { margin: 0 0 18px; font-size: 15px; line-height: 1.5; color: #9aa3c4; }
+      #practice-map { position: relative; margin: 0 0 18px; border-radius: 12px; background: #0b0e24; box-shadow: inset 0 0 0 1px rgba(127, 246, 255, 0.12); user-select: none; }
+      #practice-map > * { position: absolute; box-sizing: border-box; }
+      #practice-map button { padding: 0; border: 1px solid rgba(127, 246, 255, 0.45); border-radius: 2px; background: #2b3266; cursor: crosshair; touch-action: none; }
+      #practice-map button.accent { background: #46407f; }
+      #practice-map button.ramp { background: repeating-linear-gradient(90deg, #35508a 0 5px, #2b4175 5px 10px); }
+      #practice-map button:hover { border-color: #fff; filter: brightness(1.35); }
+      #practice-map .wall { background: #ff8fb0; pointer-events: none; }
+      .pm-line { border-left: 2px dashed rgba(255, 255, 255, 0.6); pointer-events: none; }
+      .pm-line::before { content: attr(data-label); position: absolute; bottom: 100%; left: -1px; transform: translateX(-50%); margin-bottom: 3px; padding: 1px 5px; border-radius: 4px; background: rgba(11, 14, 36, 0.85); font-size: 12px; font-weight: 700; white-space: nowrap; color: #fff; }
+      .pm-spot { z-index: 1; pointer-events: none; }
+      .pm-spot::before { content: ''; position: absolute; width: 14px; height: 14px; margin: -7px; border-radius: 50%; background: #ff8a3d; box-shadow: 0 0 0 2px #fff, 0 0 12px #ff8a3d; }
+      .pm-spot::after { content: ''; position: absolute; left: 12px; top: -7px; border: 7px solid transparent; border-left: 12px solid #fff; border-right: none; }
+      #practice-start { display: block; width: 100%; }
 
       /* Level picker: a card per level with its preview, your record, and the medal times. */
       #level-modal .card { width: min(980px, calc(100vw - 48px)); max-height: calc(100vh - 48px); overflow-y: auto; }
@@ -341,6 +359,16 @@
       </div>
     </div>
 
+    <div id="practice-modal" class="hidden" role="dialog" aria-modal="true" aria-labelledby="practice-title">
+      <div class="card">
+        <button id="practice-close" aria-label="Close">×</button>
+        <h2 id="practice-title">Practice</h2>
+        <p>Click where you want to start. Drag from there to choose which way you face. Restarting or falling brings you back to that spot with every charge. No timer.</p>
+        <div id="practice-map"></div>
+        <button id="practice-start" class="primary" disabled>Practice from here</button>
+      </div>
+    </div>
+
     <div id="info-modal" class="hidden" role="dialog" aria-modal="true" aria-labelledby="info-body">
       <div class="card">
         <button id="info-close" aria-label="Close">×</button>
@@ -378,8 +406,10 @@
         <div class="row"><button id="play" class="primary">Play</button></div>
         <div class="row">
           <button id="restart" class="hidden">Restart run</button>
+          <button id="practice" aria-haspopup="dialog">Practice</button>
           <button id="open-settings">Settings</button>
         </div>
+        <div class="row"><button id="practice-end" class="hidden">Back to timed runs</button></div>
         </div>
         <div id="settings" class="hidden">
           <div class="settings-head">

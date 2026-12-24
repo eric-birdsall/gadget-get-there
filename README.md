@@ -34,7 +34,7 @@ Every level gives everyone the same few gadget charges: on Crosstown, 2 zips, 1 
 | Mantle a ledge | Hold Space in the air while moving into a ledge up to ~1 m above your head |
 | Use gadgets | E (slot 1), Q (slot 2), F (slot 3). Grapple: hold to zip straight to any surface under the crosshair (above, level or below; let go any time to fly on) · dash thruster: press to dash · launch pad: press to throw, step on it to launch |
 | Rebind keys | Settings → Key bindings |
-| Retry from start | R (or Enter) |
+| Retry from start (or your practice spot) | R (or Enter) |
 | Switch ghost (your best / developer / off) | G |
 | Debug readout (speed, grounded…) | ` |
 | Falling | A red hazard grid under each course marks where a fall ends the attempt; above it you can dip as low as you like |
@@ -61,6 +61,7 @@ src/
     player.ts          kinematic character controller (fixed 120 Hz tick)
   gadgets/             grappling hook, rollerblades, launch pad (one runtime per attempt)
   game/session.ts      attempt state machine, clock, gates, finish, falls/respawn
+  game/practice.ts     practice spots: standing room, and the way the course runs (map: ui/practiceMap.ts)
   game/ghost.ts        PB ghost recording (20 Hz) and interpolated playback
   game/medals.ts       medals, and medal times from the developer's
   course/crosstown.ts  "Crosstown", the first routing level

@@ -5,16 +5,23 @@ import { Action, type Bindings, MAX_KEYS_PER_ACTION, USE_ACTIONS, device, keyNam
 import { keyLabel } from '../input/keyNames';
 import { PAD_BINDABLE, PAD_BUTTON_NAMES, PAD_RESERVED, type PadBindings, type PadButton } from '../input/gamepad';
 import { bindKey, bindPadButton, clearKey, clearPadButton, defaultBindings, defaultPadBindings, saveBindings, savePadBindings } from '../storage/bindings';
-import type { MedalThresholds } from '../course/types';
+import type { CourseDefinition, MedalThresholds } from '../course/types';
 import type { Medal } from '../game/medals';
+import type { PracticeSpot } from '../game/practice';
+import type { Box } from '../sim/collision';
 import { formatTime } from './hud';
 import { GADGET_ICONS } from './icons';
+import { PracticeMap } from './practiceMap';
 
 const el = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
 export interface MenuHandlers {
   play: () => void;
   restart: () => void;
+  /** Practise from a spot, or go back to timed runs (null). */
+  practice: (spot: PracticeSpot | null) => void;
+  /** The level being played, for the practice map. */
+  practiceCourse: () => { course: CourseDefinition; pieces: readonly Box[] };
   tuning: () => void;
   settingsChanged: () => void;
   bindingsChanged: () => void;
@@ -126,6 +133,7 @@ export class Menu {
   /** The binding button waiting for a key (or, `pad`, a controller button), if any. */
   private capture: { action: Action; index: number; pad: boolean } | null = null;
   private takenTimer = 0;
+  private readonly practiceMap = new PracticeMap(el('practice-map'), () => (el<HTMLButtonElement>('practice-start').disabled = false));
 
   constructor(
     private readonly settings: Settings,
@@ -135,6 +143,19 @@ export class Menu {
   ) {
     this.playButton.addEventListener('click', handlers.play);
     el('restart').addEventListener('click', handlers.restart);
+    el('practice').addEventListener('click', () => this.openPractice());
+    el('practice-end').addEventListener('click', () => handlers.practice(null));
+    el('practice-close').addEventListener('click', () => this.closePractice());
+    el('practice-modal').addEventListener('click', (e) => {
+      if (e.target === e.currentTarget) this.closePractice();
+    });
+    el('practice-start').addEventListener('click', () => {
+      const spot = this.practiceMap.spot;
+      if (!spot) return;
+      this.closePractice();
+      // A copy: moving the marker later mustn't move the spot being practised.
+      handlers.practice({ pos: spot.pos.clone(), yaw: spot.yaw });
+    });
     el('tuning').addEventListener('click', handlers.tuning);
     el('open-settings').addEventListener('click', () => this.showSettings(true));
     el('menu-level').addEventListener('click', () => this.openLevels());
@@ -331,6 +352,30 @@ export class Menu {
     el('level-modal').classList.remove('hidden');
     // With the controller, start on the current level (its highlight flies it, like a hover).
     if (device.current === 'pad') el<HTMLElement>('level-list').querySelector<HTMLElement>('.current')?.focus({ preventScroll: true });
+  }
+
+  get practiceOpen(): boolean {
+    return !el('practice-modal').classList.contains('hidden');
+  }
+
+  /** The practice map, with the last spot picked on this level still marked. */
+  openPractice(): void {
+    const { course, pieces } = this.handlers.practiceCourse();
+    this.practiceMap.setCourse(course, pieces);
+    el<HTMLButtonElement>('practice-start').disabled = !this.practiceMap.spot;
+    el('practice-modal').classList.remove('hidden');
+    if (device.current === 'pad') el('practice-map').querySelector<HTMLElement>('button')?.focus({ preventScroll: true });
+  }
+
+  closePractice(): void {
+    el('practice-modal').classList.add('hidden');
+  }
+
+  /** Whether you're practising: Restart says so, and there's a way back to timed runs. */
+  setPractice(on: boolean): void {
+    el('restart').textContent = on ? 'Restart at spot' : 'Restart run';
+    el('practice').textContent = on ? 'Move spot' : 'Practice';
+    el('practice-end').classList.toggle('hidden', !on);
   }
 
   /** Forgets the level previews (the world look changed), so they're drawn again on next open. */
@@ -660,6 +705,7 @@ export class Menu {
   hide(): void {
     this.showSettings(false, false);
     this.closeLevels();
+    this.closePractice();
     this.setControlsNote('');
     this.closeInfo();
     // Don't leave a menu button focused, or Space during play would press it.

@@ -433,3 +433,8 @@ Replaces picking gadgets, fixed budgets and the checkpoint setting.
 - The 11 s build-up plays once per visit, then 112 bars (172 BPM, 2:36) repeat with no gap; the track's ring-out is mixed under the restart.
 - It plays on through retries and falls, and holds its place while paused. The Music slider sets its volume.
 - It's fetched as the page loads (about 4 MB). If it can't load, the game plays on without music.
+
+## Practice (built)
+- Practice, on the pause menu, opens the level from above. Click any surface to start there; drag from it to choose the way you face (otherwise, along the course). The controller picks a surface and starts at its middle.
+- Restart (R, or the menu) and falls both go back to that spot, facing the same way, with every charge. Falls don't use the gates: the point is to repeat one bit.
+- Nothing is timed: no clock, splits, ghost, finish or records. "Back to timed runs" leaves it, and so does changing level. The spot isn't saved between visits.

@@ -12,6 +12,7 @@ import { WingsuitGadget } from './gadgets/wingsuit';
 import { GadgetEvent } from './gadgets/types';
 import { type GhostPose, GhostPlayer } from './game/ghost';
 import { Medal, medalFor } from './game/medals';
+import type { PracticeSpot } from './game/practice';
 import { type AnyEvent, AttemptState, RunSession, type SessionInput, SessionEvent } from './game/session';
 import { PadButton } from './input/gamepad';
 import { Action, InputManager, USE_ACTIONS, device } from './input/input';
@@ -158,6 +159,8 @@ function selectLevel(id: string): void {
   saveSettings(settings);
   session = new RunSession(course);
   renderer.setCourse(session.pieces, course);
+  // A practice spot belongs to its level.
+  showPractice();
   hud.showResult(null);
   refreshCategory();
   refreshGadget();
@@ -184,6 +187,19 @@ function onSpawned(): void {
   input.pitch = CAMERA_CONFIG.defaultPitch;
   prevFeet.copy(session.player.pos);
   renderer.snap(session.player.pos, session.spawnYaw);
+}
+
+/** Practises from a spot, or goes back to timed runs (null), starting straight away. */
+function setPractice(spot: PracticeSpot | null): void {
+  session.practice = spot;
+  showPractice();
+  restart();
+  enterPlay();
+}
+
+function showPractice(): void {
+  hud.setPractice(session.practice !== null);
+  menu.setPractice(session.practice !== null);
 }
 
 function restart(): void {
@@ -267,7 +283,7 @@ function handle(events: AnyEvent[]): void {
         hud.showToast(`Gate ${session.gate + 2} missed · go back for it`, 2);
         break;
       case SessionEvent.GatePassed:
-        hud.showSplit(session.gate, session.splits[session.gate], target);
+        if (!session.practice) hud.showSplit(session.gate, session.splits[session.gate], target);
         audio.play(Sfx.Checkpoint);
         break;
       case SessionEvent.Finished:
@@ -336,6 +352,8 @@ const menu = new Menu(settings, bindings, padBindings, {
     restart();
     enterPlay();
   },
+  practice: setPractice,
+  practiceCourse: () => ({ course, pieces: session.pieces }),
   tuning: () => tuning.toggle(),
   selectLevel,
   levelPreviews: () => renderCoursePreviews(COURSES, worldTheme()),
@@ -356,6 +374,7 @@ function menuBack(): boolean {
   if (menu.capturing) menu.cancelCapture();
   else if (menu.infoOpen) menu.closeInfo();
   else if (menu.levelsOpen) menu.closeLevels();
+  else if (menu.practiceOpen) menu.closePractice();
   else if (menu.controlsOpen) menu.showControls(false);
   else if (menu.settingsOpen) menu.showSettings(false);
   else return false;
@@ -381,7 +400,7 @@ document.addEventListener(
 
 // The menus with the controller: D-pad or stick to move, A to press, B to go back.
 const padNav = new PadNav({
-  root: () => document.getElementById(menu.infoOpen ? 'info-modal' : menu.levelsOpen ? 'level-modal' : 'overlay')!,
+  root: () => document.getElementById(menu.infoOpen ? 'info-modal' : menu.levelsOpen ? 'level-modal' : menu.practiceOpen ? 'practice-modal' : 'overlay')!,
   activate: (el) => {
     padActivating = true;
     try {
@@ -585,7 +604,8 @@ function frame(now: number): void {
     padEquipped: canThrow,
     padPreview,
     gatesPassed: session.gate,
-    ghost: ghost ? ghost.poseAt(session.elapsed, ghostPose) : null,
+    // No clock to race against in practice.
+    ghost: ghost && !session.practice ? ghost.poseAt(session.elapsed, ghostPose) : null,
     ghostOf: target?.who ?? 'best',
   });
   hud.setCrosshairLocked(grappleTarget !== null);

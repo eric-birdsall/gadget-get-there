@@ -86,6 +86,7 @@ export class Hud {
   private readonly freeCursor = el('free-cursor');
   private readonly result = el('result');
   private lastTimer = '';
+  private practice = false;
   private lastGadgetKey = '';
   private toastTimer = 0;
 
@@ -109,7 +110,9 @@ export class Hud {
     const b = this.bindings;
     el('hint').textContent = 'Move to start the clock';
     const pad = device.current === 'pad';
-    el('controls-hint').textContent = pad
+    el('controls-hint').textContent = this.practice
+      ? `${keyName(b, Action.Retry)} back to your spot · ${pad ? 'Menu' : 'Esc'} pause`
+      : pad
       ? `${keyName(b, Action.Retry)} retry · Menu pause`
       : `${keyName(b, Action.Retry)} retry · ${keyName(b, Action.ToggleGhost)} ghost · Esc pause`;
     el('result-retry').textContent = `${keyName(b, Action.Retry)} to go again · ${pad ? 'Menu' : 'Esc'} for the menu`;
@@ -117,13 +120,22 @@ export class Hud {
     for (const slot of this.slotEls) delete slot.dataset.gadget;
   }
 
+  /** Practising: there's no clock, best or start hint, just the word. */
+  setPractice(on: boolean): void {
+    this.practice = on;
+    this.pbLine.classList.toggle('hidden', on);
+    this.refreshKeys();
+  }
+
   update(state: AttemptState, elapsed: number): void {
-    const text = formatTime(elapsed);
+    const text = this.practice ? 'Practice' : formatTime(elapsed);
     if (text !== this.lastTimer) {
-      setClockText(this.timer, text);
+      if (this.practice) this.timer.textContent = text;
+      else setClockText(this.timer, text);
+      this.timer.setAttribute('aria-label', text);
       this.lastTimer = text;
     }
-    this.hint.classList.toggle('show', state === AttemptState.Ready);
+    this.hint.classList.toggle('show', state === AttemptState.Ready && !this.practice);
   }
 
   /** The level's best, under the timer, and the developer's time while racing it. */
