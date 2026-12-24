@@ -20,7 +20,7 @@ Pushing to `main` runs the tests, builds, and deploys to GitHub Pages (`.github/
 
 Click **Play** to go fullscreen and capture the mouse. Esc pauses (the run clock freezes too) and a second Esc leaves fullscreen; Resume goes back in. In Chrome/Edge holding Esc also exits; Safari and Firefox exit fullscreen on the first Esc.
 
-Every level gives everyone the same few gadget charges: on Crosstown, 2 zips, 1 dash and 1 launch pad. Charges only save time (you can always finish on foot), and there are more good places to spend them than charges. Each gadget has its own key: E for slot 1, Q for slot 2, F for slot 3, so they can be combined. Gates must be passed in order; between them, any route goes. A fall puts you back at the last gate with the clock running and the charges you had there.
+There are six levels. Every level gives everyone the same few gadget charges: on Crosstown, 2 zips, 1 dash and 1 launch pad. Charges only save time (you can always finish on foot), and there are more good places to spend them than charges. Each gadget has its own key: E for slot 1, Q for slot 2, F for slot 3, so they can be combined. Gates must be passed in order; between them, any route goes. A fall puts you back at the last gate with the clock running and the charges you had there.
 
 | Action | Keys |
 |---|---|

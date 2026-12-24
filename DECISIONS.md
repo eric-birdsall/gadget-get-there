@@ -439,6 +439,14 @@ Replaces picking gadgets, fixed budgets and the checkpoint setting.
 - Restart (R, or the menu) and falls both go back to that spot, facing the same way, with every charge. Falls don't use the gates: the point is to repeat one bit.
 - Nothing is timed: no clock, splits, ghost, finish or records. "Back to timed runs" leaves it, and so does changing level. The spot isn't saved between visits.
 
+## Five more routing levels (built in plain blocks)
+- Switchback (zigzags), Uptown (three climbs, two pads), Downtown (three drops, two dashes), Billboard Row (two free wall runs, one of each charge) and Ring Road (the long one, round three sides of a block, three zips and a canyon). They follow Crosstown in the level picker; Crosstown is unchanged.
+- They're made from Crosstown's spots, turned into blocks (`blocks.ts`): climb, gap, hop, canyon, drop, and a new one, the wall: a gap with a billboard along it, which a clean wall run crosses for free. A level is a list of blocks in `cityLevels.ts`, so another is quick to add.
+- The course can turn a quarter at any island. Every corner has a gate, so a corner can't be cut past.
+- The way round on foot swaps sides at each block, and is on the outside of every turn, so it never blocks a flight.
+- Each level's test runs every way of spending its kit: each charge has to work wherever it's meant to and save 1.5-4.5 s (the canyon's two, up to 8), and the best five routes have to be within 1.5 s of each other.
+- Medal times are placeholders from the bot's times until there are developer runs.
+
 ## Shockwave grenade (tried, benched; the launch pad is back)
 It replaced the launch pad on Crosstown for a while. The launch pad has its place in the kit back, and Crosstown its 75 m canyon and 22/26/34 s medals. The grenade's code, visuals, sounds, tests and the route bot's grenade throws (`bomb` waypoints) are kept, like the jetpack's and wingsuit's, but no level uses it.
 

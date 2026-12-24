@@ -244,7 +244,7 @@
       #practice-modal .card { width: min(1200px, calc(100vw - 48px)); max-height: calc(100vh - 48px); overflow-y: auto; }
       #practice-modal h2 { margin: 0 0 8px; font-size: 24px; }
       #practice-modal p { margin: 0 0 18px; font-size: 15px; line-height: 1.5; color: #8f8f8f; }
-      #practice-map { position: relative; margin: 0 0 18px; border-radius: 12px; background: #0a0a0a; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12); user-select: none; }
+      #practice-map { position: relative; margin: 0 auto 18px; border-radius: 12px; background: #0a0a0a; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12); user-select: none; }
       #practice-map > * { position: absolute; box-sizing: border-box; }
       #practice-map button { padding: 0; border: 1px solid rgba(255, 255, 255, 0.45); border-radius: 2px; background: #3a3a3a; cursor: crosshair; touch-action: none; }
       #practice-map button.accent { background: #505050; }
@@ -252,6 +252,7 @@
       #practice-map button:hover { border-color: #fff; filter: brightness(1.35); }
       #practice-map .wall { background: #8f8f8f; pointer-events: none; }
       .pm-line { border-left: 2px dashed rgba(255, 255, 255, 0.6); pointer-events: none; }
+      .pm-line.along { border-left: 0; border-top: 2px dashed rgba(255, 255, 255, 0.6); }
       .pm-line::before { content: attr(data-label); position: absolute; bottom: 100%; left: -1px; transform: translateX(-50%); margin-bottom: 3px; padding: 1px 5px; border-radius: 4px; background: rgba(0, 0, 0, 0.85); font-size: 12px; font-weight: 700; white-space: nowrap; color: #fff; }
       .pm-spot { z-index: 1; pointer-events: none; }
       .pm-spot::before { content: ''; position: absolute; width: 14px; height: 14px; margin: -7px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 3px #000, 0 0 0 4px #fff; }

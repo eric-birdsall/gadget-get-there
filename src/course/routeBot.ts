@@ -1,5 +1,6 @@
 import { Vector3 } from 'three';
 import { DT, SHOCKWAVE_CONFIG } from '../config';
+import { type Frame, toLocalZ } from './blocks';
 import { handPosition } from '../gadgets/grapple';
 import { ShockwaveGadget } from '../gadgets/shockwave';
 import { GadgetId } from '../gadgets/types';
@@ -20,8 +21,11 @@ export interface Waypoint {
   jump?: boolean;
   /** Press jump on becoming the target even in the air (a wall jump off the wall being run). */
   kick?: boolean;
-  /** On becoming the target: hook this point and hold until `releaseZ` is passed (or, climbing, `releaseY`). */
-  grapple?: { at: [number, number, number]; releaseZ: number; releaseY?: number };
+  /**
+   * On becoming the target: hook this point and hold until `releaseZ` is passed (or, climbing, `releaseY`).
+   * On a course that turns, `releaseZ` is in the frame of `from`.
+   */
+  grapple?: { at: [number, number, number]; releaseZ: number; releaseY?: number; from?: Frame };
   /** Throw a grenade at this point ahead of time, so that it goes off on reaching this waypoint. */
   bomb?: [number, number, number];
   /** On becoming the target: throw a pad at this point. */
@@ -54,12 +58,12 @@ const probe = new Vector3();
 const ahead = new Vector3();
 const hand = new Vector3();
 
-/** Drives `session` along `route` until it finishes or `maxSeconds` pass. */
-export function runRoute(session: RunSession, route: Waypoint[], maxSeconds = 120): BotRun {
+/** Drives `session` along `route` until it finishes or `maxSeconds` pass, or falls more than `maxFalls` times. */
+export function runRoute(session: RunSession, route: Waypoint[], maxSeconds = 120, maxFalls = 6): BotRun {
   const p = session.player;
   let target = 0;
   let falls = 0;
-  let holding: { releaseZ: number; releaseY: number; slot: number } | null = null;
+  let holding: { releaseZ: number; releaseY: number; from?: Frame; slot: number } | null = null;
   /** The slot whose key the route is using. */
   let slot = 0;
   const use = (input: SessionInput, i: number, pressed: boolean) => {
@@ -134,11 +138,11 @@ export function runRoute(session: RunSession, route: Waypoint[], maxSeconds = 12
         input.aimOrigin = hand.clone();
         input.aimDir = aimAt.clone().sub(hand).normalize();
         use(input, slot, true);
-        if (wp.grapple) holding = { releaseZ: wp.grapple.releaseZ, releaseY: wp.grapple.releaseY ?? Infinity, slot };
+        if (wp.grapple) holding = { releaseZ: wp.grapple.releaseZ, releaseY: wp.grapple.releaseY ?? Infinity, from: wp.grapple.from, slot };
       }
     }
     if (holding) {
-      if (p.pos.z > holding.releaseZ && p.pos.y < holding.releaseY) use(input, holding.slot, false);
+      if ((holding.from ? toLocalZ(holding.from, p.pos) : p.pos.z) > holding.releaseZ && p.pos.y < holding.releaseY) use(input, holding.slot, false);
       else {
         // Let go: on to the next waypoint.
         holding = null;
@@ -173,7 +177,7 @@ export function runRoute(session: RunSession, route: Waypoint[], maxSeconds = 12
       target = nearestWaypoint(route, p.pos);
       entered = -1;
       bombed = -1;
-      if (falls > 6) break;
+      if (falls > maxFalls) break;
       continue;
     }
     // Stay on a grapple waypoint until the rope is let go, and on a grenade's until it goes off.

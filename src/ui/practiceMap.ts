@@ -1,5 +1,5 @@
 import type { Vector3 } from 'three';
-import type { CourseDefinition } from '../course/types';
+import type { CourseDefinition, Vec3Tuple } from '../course/types';
 import { type PracticeSpot, courseYaw, footprint, isStandable, standingSpot } from '../game/practice';
 import { type Box, SurfaceKind } from '../sim/collision';
 
@@ -45,6 +45,8 @@ export class PracticeMap {
     this.width = -Math.min(...zs) + MARGIN - this.left;
     this.height = Math.max(...xs) + MARGIN - this.top;
     this.host.style.aspectRatio = `${this.width} / ${this.height}`;
+    // Levels that turn are nearly square: keep the whole map on screen.
+    this.host.style.maxWidth = `${(60 * this.width) / this.height}vh`;
     this.host.replaceChildren();
 
     // Lowest first, so where surfaces cross the upper one is on top.
@@ -62,9 +64,9 @@ export class PracticeMap {
       }
       this.host.append(e);
     }
-    course.gates.forEach((g, i) => this.line(g.center[0], g.center[2], g.size[0], `Gate ${i + 1}`));
-    this.line(course.finish.center[0], course.finish.center[2], course.finish.size[0], 'Finish');
-    this.line(course.start.pos[0], course.start.pos[2], 14, 'Start');
+    course.gates.forEach((g, i) => this.line(g.center, g.size, `Gate ${i + 1}`));
+    this.line(course.finish.center, course.finish.size, 'Finish');
+    this.line(course.start.pos, [14, 0, 0], 'Start');
     this.host.append(this.marker);
     this.showSpot();
   }
@@ -77,11 +79,13 @@ export class PracticeMap {
     e.style.height = `${(sx / this.height) * 100}%`;
   }
 
-  private line(x: number, z: number, across: number, label: string): void {
+  /** A line across the way through a gate: along whichever of its sides is wider. */
+  private line([x, , z]: Vec3Tuple, [sx, , sz]: Vec3Tuple, label: string): void {
     const e = document.createElement('div');
-    e.className = 'pm-line';
+    e.className = sz > sx ? 'pm-line along' : 'pm-line';
     e.dataset.label = label;
-    this.place(e, x, z, across, 0);
+    if (sz > sx) this.place(e, x, z, 0, sz);
+    else this.place(e, x, z, sx, 0);
     this.host.append(e);
   }
 

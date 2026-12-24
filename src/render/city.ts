@@ -441,9 +441,10 @@ function helipads(course: CourseDefinition): Group {
     const [x, y, z] = cp.respawn.pos;
     const r = Math.max(3, Math.min(7, Math.min(cp.size[0], cp.size[2]) * 0.3));
     const mesh = new Mesh(new PlaneGeometry(r * 2, r * 2), mat);
-    mesh.rotation.x = -Math.PI / 2;
+    const { yaw } = cp.respawn;
+    mesh.rotation.set(-Math.PI / 2, 0, yaw);
     // A little ahead of the respawn spot, so you don't spawn on the H.
-    mesh.position.set(x, y + 0.03, z - r - 1.5);
+    mesh.position.set(x - Math.sin(yaw) * (r + 1.5), y + 0.03, z - Math.cos(yaw) * (r + 1.5));
     mesh.renderOrder = 1;
     g.add(mesh);
   }
