@@ -71,7 +71,8 @@ src/
   course/courses.ts    the level list for the selector
   course/routeBot.ts   scripted player used by tests to prove every gadget can finish
   render/              Three.js scene, the courier (courier.ts), camera, anchors/rope/pads/ghost/gate
-  audio/audio.ts       procedural Web Audio SFX and music loop
+  audio/audio.ts       Web Audio: synthesized SFX, and the music track
+  audio/music/         the looping track (made from music/ by music/make_loop.sh)
   input/input.ts       remappable keyboard + pointer-lock mouse (free-cursor fallback)
   ui/                  HUD, finish card, pause menu, tuning panel
   storage/             versioned settings and personal bests that fail safe

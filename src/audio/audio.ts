@@ -1,5 +1,7 @@
-// Every sound is synthesized with Web Audio: no asset files. Nothing plays until start() is
-// called from a click, as browsers require.
+import musicUrl from './music/gravity-let-go.mp3';
+
+// Sound effects are synthesized with Web Audio; the music is a track (music/gravity-let-go.mp3).
+// Nothing plays until start() is called from a click, as browsers require.
 
 export enum Sfx {
   Jump = 'jump',
@@ -28,20 +30,19 @@ export enum Sfx {
 
 const midi = (n: number) => 440 * 2 ** ((n - 69) / 12);
 
-/** A gentle four-chord loop: pad, bass and soft percussion, scheduled ahead of time. */
+/**
+ * "Gravity Let Go": its build-up plays once, then the groove repeats without a gap. The file is
+ * made to be seamless between these two points (see music/make_loop.sh, which prints them), s.
+ */
 const MUSIC = {
-  bpm: 104,
-  // I – vi – IV – V in C, one chord per bar, as MIDI notes.
-  chords: [
-    [60, 64, 67, 71],
-    [57, 60, 64, 67],
-    [53, 57, 60, 64],
-    [55, 59, 62, 65],
-  ],
-  bass: [36, 33, 29, 31],
-  /** Arpeggio pattern over each bar's chord, in 8th notes (index into the chord, -1 rest). */
-  arp: [0, 2, 1, 3, 2, 1, 3, -1],
+  loopStart: 16.585,
+  loopEnd: 16.585 + (112 * 4 * 60) / 172,
+  /** Loudness at full volume: the track is mastered loud, and has to sit under the effects. */
+  gain: 0.3,
 };
+
+/** After pausing, the sound fades out and then the clock stops, so the music carries on where it was, ms. */
+const PAUSE_FADE_MS = 500;
 
 export class GameAudio {
   private ctx: AudioContext | null = null;
@@ -52,9 +53,12 @@ export class GameAudio {
   private jet!: { gain: GainNode; filter: BiquadFilterNode };
   private sfxVolume = 0.8;
   private musicVolume = 0.5;
-  private nextBeat = 0;
-  private beat = 0;
   private paused = false;
+  private suspendTimer = 0;
+  /** The track, fetched as the page loads so it's ready by the first Play; null if that failed. */
+  private readonly musicFile: Promise<ArrayBuffer | null> = fetch(musicUrl)
+    .then((res) => (res.ok ? res.arrayBuffer() : null))
+    .catch(() => null);
 
   /** Creates the audio graph; call from a user gesture. Safe to call again. */
   start(): void {
@@ -79,7 +83,24 @@ export class GameAudio {
     for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
     this.wind = this.loopNoise('bandpass', 600);
     this.jet = this.loopNoise('lowpass', 420);
-    this.nextBeat = ctx.currentTime + 0.1;
+    void this.startMusic(ctx);
+  }
+
+  /** Starts the track once it's ready. It plays on through retries; without it, the game just has no music. */
+  private async startMusic(ctx: AudioContext): Promise<void> {
+    try {
+      const file = await this.musicFile;
+      if (!file) return;
+      const src = ctx.createBufferSource();
+      src.buffer = await ctx.decodeAudioData(file);
+      src.loop = true;
+      src.loopStart = MUSIC.loopStart;
+      src.loopEnd = MUSIC.loopEnd;
+      src.connect(this.musicBus);
+      src.start();
+    } catch {
+      // Couldn't be decoded here: play on without music.
+    }
   }
 
   setVolumes(sfx: number, music: number): void {
@@ -88,12 +109,15 @@ export class GameAudio {
     this.applyVolumes();
   }
 
-  /** Silences the continuous sounds and music while the game is paused. */
+  /** Fades everything out and holds the music in place while the game is paused. */
   setPaused(paused: boolean): void {
     this.paused = paused;
     if (!this.ctx) return;
     const t = this.ctx.currentTime;
-    this.musicBus.gain.setTargetAtTime(paused ? 0 : this.musicVolume * 0.35, t, 0.1);
+    this.musicBus.gain.setTargetAtTime(paused ? 0 : this.musicVolume * MUSIC.gain, t, 0.1);
+    clearTimeout(this.suspendTimer);
+    if (paused) this.suspendTimer = window.setTimeout(() => void this.ctx?.suspend(), PAUSE_FADE_MS);
+    else void this.ctx.resume();
     if (paused) {
       this.wind.gain.gain.setTargetAtTime(0, t, 0.05);
       this.jet.gain.gain.setTargetAtTime(0, t, 0.05);
@@ -104,7 +128,7 @@ export class GameAudio {
     if (!this.ctx) return;
     const t = this.ctx.currentTime;
     this.sfxBus.gain.setTargetAtTime(this.sfxVolume, t, 0.02);
-    this.musicBus.gain.setTargetAtTime(this.paused ? 0 : this.musicVolume * 0.35, t, 0.02);
+    this.musicBus.gain.setTargetAtTime(this.paused ? 0 : this.musicVolume * MUSIC.gain, t, 0.02);
   }
 
   private loopNoise(type: BiquadFilterType, freq: number): { gain: GainNode; filter: BiquadFilterNode } {
@@ -124,7 +148,6 @@ export class GameAudio {
 
   /**
    * Per frame: wind rises with speed; the jetpack roars while it burns.
-   * Also keeps the music scheduled.
    */
   update(speed: number, jetpack: boolean): void {
     const ctx = this.ctx;
@@ -134,30 +157,6 @@ export class GameAudio {
     this.wind.gain.gain.setTargetAtTime(w * w * 0.35, t, 0.15);
     this.wind.filter.frequency.setTargetAtTime(400 + w * 1400, t, 0.15);
     this.jet.gain.gain.setTargetAtTime(jetpack ? 0.22 : 0, t, jetpack ? 0.04 : 0.12);
-    this.scheduleMusic();
-  }
-
-  private scheduleMusic(): void {
-    const ctx = this.ctx!;
-    const eighth = 60 / MUSIC.bpm / 2;
-    while (this.nextBeat < ctx.currentTime + 0.3) {
-      const t = this.nextBeat;
-      const bar = Math.floor(this.beat / 8) % MUSIC.chords.length;
-      const step = this.beat % 8;
-      const chord = MUSIC.chords[bar];
-      if (step === 0) {
-        for (const n of chord) this.tone(midi(n), t, eighth * 8, 'triangle', 0.05, this.musicBus, 0.4, eighth * 3);
-        this.tone(midi(MUSIC.bass[bar]), t, eighth * 3, 'sine', 0.22, this.musicBus, 0.01);
-      }
-      if (step === 4) this.tone(midi(MUSIC.bass[bar] + 7), t, eighth * 2, 'sine', 0.15, this.musicBus, 0.01);
-      const a = MUSIC.arp[step];
-      if (a >= 0) this.tone(midi(chord[a] + 12), t, eighth * 0.9, 'square', 0.025, this.musicBus, 0.005);
-      // Soft kick on beats, a hat on the off-beats.
-      if (step % 4 === 0) this.kick(t);
-      if (step % 2 === 1) this.hat(t);
-      this.nextBeat += eighth;
-      this.beat++;
-    }
   }
 
   private tone(
@@ -199,14 +198,6 @@ export class GameAudio {
     src.connect(f).connect(g).connect(bus);
     src.start(t, Math.random());
     src.stop(t + dur + 0.05);
-  }
-
-  private kick(t: number): void {
-    this.tone(120, t, 0.18, 'sine', 0.25, this.musicBus, 0.002, 0.15, 45);
-  }
-
-  private hat(t: number): void {
-    this.burst(t, 0.05, 'highpass', 7000, 0.04, this.musicBus);
   }
 
   play(sfx: Sfx, intensity = 1): void {

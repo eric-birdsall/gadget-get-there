@@ -427,3 +427,9 @@ Replaces picking gadgets, fixed budgets and the checkpoint setting.
 - The sliders sit on the pause menu itself, not in Settings, so they're quick to change between runs (or mid-run: Esc, adjust, Resume). Saved per player.
 - Only the ones for the device being played with show: Mouse and Look keys, or Right stick. The controller has its own speed now; it starts from the keyboard's, which it used to share.
 - They go slower than before (mouse from 0.1×, keys and stick from 0.2×). Defaults are still 1× until playtesting picks better ones.
+
+## Music track (built; replaces the procedural loop)
+- "Gravity Let Go": the original is `music/gravity_let_go.mp3` (not shipped); `music/make_loop.sh` makes the game's version in `src/audio/music/`.
+- The 11 s build-up plays once per visit, then 112 bars (172 BPM, 2:36) repeat with no gap; the track's ring-out is mixed under the restart.
+- It plays on through retries and falls, and holds its place while paused. The Music slider sets its volume.
+- It's fetched as the page loads (about 4 MB). If it can't load, the game plays on without music.
