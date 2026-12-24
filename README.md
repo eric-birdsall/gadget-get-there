@@ -35,7 +35,7 @@ Every level gives everyone the same few gadget charges: on Crosstown, 2 zips, 1 
 | Use gadgets | E (slot 1), Q (slot 2), F (slot 3). Grapple: hold to zip straight to any surface under the crosshair (above, level or below; let go any time to fly on) · dash thruster: press to dash · launch pad: press to throw, step on it to launch |
 | Rebind keys | Settings → Key bindings |
 | Retry from start | R (or Enter) |
-| Toggle ghost | G |
+| Switch ghost (your best / developer / off) | G |
 | Debug readout (speed, grounded…) | ` |
 | Falling | A red hazard grid under each course marks where a fall ends the attempt; above it you can dip as low as you like |
 | Pause | Esc (a second Esc leaves fullscreen) |
@@ -62,7 +62,7 @@ src/
   gadgets/             grappling hook, rollerblades, launch pad (one runtime per attempt)
   game/session.ts      attempt state machine, clock, gates, finish, falls/respawn
   game/ghost.ts        PB ghost recording (20 Hz) and interpolated playback
-  game/medals.ts       medal thresholds
+  game/medals.ts       medals, and medal times from the developer's
   course/crosstown.ts  "Crosstown", the first routing level
   course/crossing.ts   "The Crossing" (downhill)
   course/ascent.ts     "Ascent" (uphill: cliffs to climb)
@@ -78,7 +78,9 @@ src/
 
 ## Status
 
-One level is live: **Crosstown**, in plain blocks, waiting for playtests. Its test (`src/course/crosstown.test.ts`) runs a bot over every way of spending the kit and prints the fastest routes. Next: gate splits, real medal times and a developer ghost.
+One level is live: **Crosstown**, in plain blocks, waiting for playtests. Its test (`src/course/crosstown.test.ts`) runs a bot over every way of spending the kit and prints the fastest routes.
+
+To set a level's developer run, which sets its medals and is the ghost gold unlocks: `npm run dev`, set your best, then press "Set as developer run" in the menu and commit `src/course/developer/<level>.json`.
 
 The Crossing, Ascent and Gauntlet are hidden until they're reworked around kits of their own, and the jetpack and wingsuit are benched. Their code and tests are still here.
 

@@ -40,6 +40,9 @@
         left: 0; right: 0; top: 30%; text-align: center; font-size: 22px; font-weight: 800; letter-spacing: 0.06em;
         opacity: 0; transform: translateY(6px); transition: opacity 0.2s, transform 0.2s;
       }
+      #toast[data-tone] { text-shadow: 0 0 4px #0b0d20, 0 0 8px #0b0d20, 0 0 14px #0b0d20; }
+      #toast[data-tone='ahead'] { color: #7dffb0; }
+      #toast[data-tone='behind'] { color: #ff9d9d; }
       #toast.show { opacity: 1; transform: none; }
 
       #crosshair {
@@ -136,6 +139,8 @@
       #result-new { margin: 4px 0; font-weight: 800; color: var(--accent); }
       #result-rows { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; margin: 10px 0; text-align: left; font-size: 15px; }
       #result-rows .v { text-align: right; font-weight: 700; }
+      #result-rows .split span { display: inline-block; min-width: 4.4em; }
+      #result-unlock { margin-top: 10px; font-weight: 700; font-size: 14px; }
       .delta-good { color: var(--good); }
       .delta-bad { color: var(--bad); }
       #result-retry { margin-top: 12px; font-size: 14px; font-weight: 700; }
@@ -266,6 +271,8 @@
       #info-body dd { margin: 0; font-variant-numeric: tabular-nums; }
       #menu-gadgets-hint { margin: 0 0 10px; font-size: 13px; color: var(--muted); }
       button.small { flex: 0 0 auto; margin: 0 auto; padding: 7px 16px; font-size: 13px; }
+      #save-developer { margin: 8px auto 14px; }
+      #save-developer:not(.hidden) { display: block; }
       button:disabled { opacity: 0.4; cursor: default; }
       .mini-icon { display: inline-block; width: 18px; height: 18px; margin: 0 2px; vertical-align: -4px; }
       #pbs { margin: 6px 0 16px; font-size: 15px; color: var(--muted); line-height: 1.6; }
@@ -318,6 +325,7 @@
       <div id="result-new" class="hidden">New personal best!</div>
       <div id="result-rows" class="tabular"></div>
       <div class="medal-targets tabular" id="result-targets"></div>
+      <div id="result-unlock" class="hidden"></div>
       <div id="result-retry">R to go again · Esc for the menu</div>
     </div>
 
@@ -368,7 +376,7 @@
             <h2>Settings</h2>
           </div>
           <h3>Run</h3>
-          <label class="check">Show personal-best ghost <input id="set-ghost" type="checkbox" /></label>
+          <label class="check">Ghost to race <select id="set-ghost"></select></label>
           <h3>Controls</h3>
           <label class="check">Crouch / slide
             <select id="set-crouch">

@@ -27,7 +27,7 @@ Resolves the OPEN and PROPOSED items in `~/Documents/gadget_speedrun_game_spec.m
 1. Movement: no sprint or stamina, 13 m/s running. **(built)** Then stop for a feel check.
 2. Rules: level-set kits, ordered gates, one fall rule. **(built)**
 3. The new level in plain blocks, played for an hour before any art. **(built, waiting for that hour)**
-4. Splits, medals and the developer ghost.
+4. Splits, medals and the developer ghost. **(built; the developer run itself still to be set)**
 
 ## Platform & tech
 - **Stack:** Vite + TypeScript + Three.js + Vitest, mirroring `../fps-go`. `npm run dev` locally; `npm run build` → static `dist/`.
@@ -393,4 +393,11 @@ Replaces picking gadgets, fixed budgets and the checkpoint setting.
 | The drop, 28 m and 11.5 m down | ramp down the right | dash, zip or pad |
 
 - `crosstown.test.ts` runs a bot over all 122 ways of spending the kit: about 32 s on foot, each single charge saves roughly 2.2-3.7 s, and the best five routes land within about 0.9 s of each other (17.3-18.2 s). The bot is a guide to balance, not proof of it: people take corners and skips it never tries.
-- Medal times are placeholders.
+- Medal times are placeholders until there's a developer run.
+
+## Splits, medals and the developer ghost (built)
+- **Splits:** each gate shows the time there and how far ahead (green) or behind (red) of the run being raced; the finish card lists them. A fall keeps them, a retry clears them. Bests save theirs; bests from before splits show times without a comparison until they're beaten.
+- **Developer run:** `src/course/developer/<level>.json` (time, splits, ghost). Under `npm run dev` the menu has "Set as developer run", which saves your best there; commit it to ship it. It refuses while the physics tuning is changed. A test fails if the level's gates or finish no longer match the saved run.
+- **Medals** come from it: gold 1.1x the developer's time, silver 1.3x, bronze 1.7x, rounded up to the half second. At a 19 s developer time that's 21 / 25 / 32.5, about the placeholders, with bronze near a clean run on foot. No medal times to set by hand.
+- **Developer ghost** (gold-tinted) unlocks with a gold on that level. The ghost key and Settings step through your best, developer and off; only one shows at a time, and splits compare with that one (with the ghost off, your best).
+- If a faster developer run is set later, the medal times tighten, so a gold can become a silver and lock the ghost again.

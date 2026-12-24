@@ -40,6 +40,9 @@ export interface LevelEntry {
   best: number | null;
   medal: Medal | null;
   thresholds: MedalThresholds;
+  /** The developer's time, if there is one; shown once gold unlocks it. */
+  developer: number | null;
+  developerUnlocked: boolean;
   /** What every run gets. */
   kit: readonly KitItem[];
   /** When the personal best was set (epoch ms), if there is one. */
@@ -80,7 +83,7 @@ const CONTROL_GROUPS: { title: string; rows: [Action, string][] }[] = [
     title: 'Run',
     rows: [
       [Action.Retry, 'Retry'],
-      [Action.ToggleGhost, 'Ghost on / off'],
+      [Action.ToggleGhost, 'Switch ghost'],
     ],
   },
 ];
@@ -100,7 +103,7 @@ const STICK_ROWS: Partial<Record<Action, string>> = {
 const actionLabel = (a: Action) => CONTROL_GROUPS.flatMap((g) => g.rows).find(([x]) => x === a)?.[1] ?? a;
 
 type NumberKey = 'sensitivity' | 'keyLookSpeed' | 'fov' | 'musicVolume' | 'sfxVolume';
-type BoolKey = 'invertY' | 'autoLevel' | 'ghost' | 'shadows';
+type BoolKey = 'invertY' | 'autoLevel' | 'shadows';
 
 const percent = (v: number) => `${Math.round(v * 100)}%`;
 
@@ -156,8 +159,12 @@ export class Menu {
     this.slider('set-music', 'musicVolume', percent);
     this.slider('set-sfx', 'sfxVolume', percent);
     this.checkbox('set-invert', 'invertY');
-    this.checkbox('set-ghost', 'ghost');
     this.checkbox('set-shadows', 'shadows');
+    const ghost = el<HTMLSelectElement>('set-ghost');
+    ghost.addEventListener('change', () => {
+      this.settings.ghost = ghost.value;
+      this.changed();
+    });
     const theme = el<HTMLSelectElement>('set-theme');
     theme.value = settings.theme;
     theme.addEventListener('change', () => {
@@ -208,10 +215,26 @@ export class Menu {
     });
   }
 
-  /** Reflects a setting changed elsewhere (e.g. the G key). */
-  syncCheckbox(key: BoolKey): void {
-    const ids: Partial<Record<BoolKey, string>> = { invertY: 'invert', autoLevel: 'auto-level' };
-    el<HTMLInputElement>(`set-${ids[key] ?? key}`).checked = this.settings[key];
+  /** The ghosts there are to race on this level, and the one picked (also after the G key). */
+  setGhosts(modes: readonly string[], current: string): void {
+    const names: Record<string, string> = { best: 'Your best', dev: 'Developer', off: 'Off' };
+    const select = el<HTMLSelectElement>('set-ghost');
+    select.replaceChildren(...modes.map((m) => new Option(names[m], m)));
+    select.value = current;
+  }
+
+  /** Dev server only: a button that makes your best the developer's run; null hides it. */
+  setDeveloperButton(label: string | null, save: () => void): void {
+    let b = document.getElementById('save-developer') as HTMLButtonElement | null;
+    if (!b) {
+      b = document.createElement('button');
+      b.id = 'save-developer';
+      b.className = 'small';
+      el('pbs').after(b);
+    }
+    b.classList.toggle('hidden', label === null);
+    b.textContent = label ?? '';
+    b.onclick = save;
   }
 
   /** The level's kit: a card per gadget with its key and charges; pressing one opens its info. */
@@ -367,10 +390,15 @@ export class Menu {
         targets.className = 'targets';
         const t = l.thresholds;
         targets.innerHTML =
-          `<span><span class="medal-dot gold"></span> ${t.goldSeconds.toFixed(0)} s</span>` +
-          `<span><span class="medal-dot silver"></span> ${t.silverSeconds.toFixed(0)} s</span>` +
-          `<span><span class="medal-dot bronze"></span> ${t.bronzeSeconds.toFixed(0)} s</span>`;
-        b.append(wrap, name, kit, pr, detail, targets);
+          `<span><span class="medal-dot gold"></span> ${t.goldSeconds} s</span>` +
+          `<span><span class="medal-dot silver"></span> ${t.silverSeconds} s</span>` +
+          `<span><span class="medal-dot bronze"></span> ${t.bronzeSeconds} s</span>`;
+        const developer = document.createElement('div');
+        developer.className = 'detail';
+        if (l.developer !== null) {
+          developer.textContent = l.developerUnlocked ? `Developer ${formatTime(l.developer)}` : "Gold unlocks the developer's ghost";
+        }
+        b.append(wrap, name, kit, pr, detail, targets, developer);
         b.addEventListener('click', () => {
           this.closeLevels();
           this.handlers.selectLevel(l.id);

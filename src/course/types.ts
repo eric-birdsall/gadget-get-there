@@ -30,6 +30,7 @@ export interface CourseDefinition {
   /** Passed in this order; the finish only counts once every one is. Between them, any route goes. */
   gates: GateDefinition[];
   finish: TriggerVolume;
+  /** Placeholders: a developer run replaces them (see developer.ts). */
   medalThresholds: MedalThresholds;
   /** The gadgets and charges every run gets, in slot order (at most three). */
   kit: KitItem[];

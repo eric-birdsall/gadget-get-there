@@ -2,6 +2,8 @@ import { Vector3 } from 'three';
 import { GameAudio, Sfx } from './audio/audio';
 import { ABILITY_CONFIG, CAMERA_CONFIG, DT, MAX_FRAME_SECONDS } from './config';
 import { COURSES, courseById } from './course/courses';
+import { developerRun, medalThresholds } from './course/developer';
+import type { CourseDefinition } from './course/types';
 import { GrappleGadget, type GrappleTarget, assistedGrappleTarget, findGrappleTarget, handPosition } from './gadgets/grapple';
 import { LaunchPadGadget, padPlacement } from './gadgets/launchPad';
 import { DashGadget } from './gadgets/dash';
@@ -9,7 +11,7 @@ import { JetpackGadget } from './gadgets/jetpack';
 import { WingsuitGadget } from './gadgets/wingsuit';
 import { GadgetEvent } from './gadgets/types';
 import { type GhostPose, GhostPlayer } from './game/ghost';
-import { medalFor } from './game/medals';
+import { Medal, medalFor } from './game/medals';
 import { type AnyEvent, AttemptState, RunSession, type SessionInput, SessionEvent } from './game/session';
 import { PadButton } from './input/gamepad';
 import { Action, InputManager, USE_ACTIONS, device } from './input/input';
@@ -22,10 +24,10 @@ import { Stance, burstAvailable } from './sim/player';
 import { RecordStore } from './storage/records';
 import { loadBindings, loadPadBindings } from './storage/bindings';
 import { loadSettings, saveSettings } from './storage/settings';
-import { Hud } from './ui/hud';
+import { Hud, type RaceTarget, formatTime } from './ui/hud';
 import { Menu } from './ui/menu';
 import { Fullscreen } from './ui/fullscreen';
-import { TuningPanel, loadTuning } from './ui/tuning';
+import { TuningPanel, loadTuning, physicsTuned } from './ui/tuning';
 
 loadTuning();
 const settings = loadSettings();
@@ -57,6 +59,8 @@ const aimDir = new Vector3();
 let landedSpeed = 0;
 let jumped = false;
 let ghost: GhostPlayer | null = null;
+/** The run being raced: the ghost's, and what gate times are compared with (even with the ghost off). */
+let target: RaceTarget | null = null;
 const ghostPose: GhostPose = { pos: new Vector3(), yaw: 0, rope: null };
 
 function applySettings(): void {
@@ -80,10 +84,50 @@ function worldTheme(): 'space' | 'city' {
   return settings.theme === 'space' ? 'space' : 'city';
 }
 
+/** The developer's run on a level, once a gold there has unlocked it. */
+function unlockedDeveloperRun(c: CourseDefinition) {
+  const best = records.best(c.id);
+  return best && medalFor(best.seconds, medalThresholds(c)) === Medal.Gold ? developerRun(c) : null;
+}
+
+/** The ghosts this level has to race, in the order the ghost key steps through them. */
+function ghostModes(): string[] {
+  return unlockedDeveloperRun(course) ? ['best', 'dev', 'off'] : ['best', 'off'];
+}
+
+/** The ghost setting, or your best where the developer's is still locked. */
+function ghostMode(): string {
+  return ghostModes().includes(settings.ghost) ? settings.ghost : 'best';
+}
+
+/** Dev server only: offers to make your best on this level the developer's run. */
+function refreshDeveloperButton(): void {
+  if (!import.meta.env.DEV) return;
+  const best = records.best(course.id);
+  const usable = best?.ghost && best.splits.length === course.gates.length;
+  const now = developerRun(course);
+  menu.setDeveloperButton(usable ? `Set as developer run${now ? ` (now ${formatTime(now.seconds)})` : ''}` : null, async () => {
+    if (physicsTuned()) return menu.showNote('Reset the tuning to its defaults first: this run may not be possible for anyone else.');
+    const { seconds, splits, ghost } = best!;
+    const ok = await fetch(`/__developer-run/${course.id}`, { method: 'POST', body: JSON.stringify({ seconds, splits, ghost }) }).then(
+      (r) => r.ok,
+      () => false,
+    );
+    menu.showNote(ok ? `Developer run saved: ${formatTime(seconds)}` : "Couldn't save the developer run.");
+  });
+}
+
 /** PB line, menu best and ghost for this level, and every level's best for the selector. */
 function refreshCategory(): void {
   const best = records.best(course.id);
-  hud.setPersonalBest(best?.seconds ?? null);
+  const dev = unlockedDeveloperRun(course);
+  const mode = ghostMode();
+  const raced = mode === 'dev' ? dev : best;
+  target = raced ? { who: mode === 'dev' ? 'dev' : 'best', seconds: raced.seconds, splits: raced.splits } : null;
+  ghost = mode !== 'off' && raced?.ghost ? new GhostPlayer(raced.ghost) : null;
+  hud.setPersonalBest(best?.seconds ?? null, mode === 'dev' ? dev!.seconds : null);
+  menu.setGhosts(ghostModes(), mode);
+  refreshDeveloperButton();
   menu.setBest(best?.seconds ?? null);
   menu.setLevels(
     COURSES.map((c) => {
@@ -92,15 +136,16 @@ function refreshCategory(): void {
         id: c.id,
         name: c.name,
         best: pb?.seconds ?? null,
-        medal: pb ? medalFor(pb.seconds, c.medalThresholds) : null,
-        thresholds: c.medalThresholds,
+        medal: pb ? medalFor(pb.seconds, medalThresholds(c)) : null,
+        thresholds: medalThresholds(c),
+        developer: developerRun(c)?.seconds ?? null,
+        developerUnlocked: unlockedDeveloperRun(c) !== null,
         kit: c.kit,
         bestDate: pb?.date ?? null,
       };
     }),
     course.id,
   );
-  ghost = best?.ghost ? new GhostPlayer(best.ghost) : null;
 }
 
 /** Switches to another level, at its start line. */
@@ -147,17 +192,23 @@ function restart(): void {
 function finish(): void {
   const r = session.result!;
   const previous = records.best(course.id);
+  const wasUnlocked = unlockedDeveloperRun(course) !== null;
+  const raced = target;
   const newBest = records.submit(course.id, {
     seconds: r.seconds,
     date: Date.now(),
+    splits: r.splits,
     ghost: r.ghost,
   });
   hud.showResult({
     seconds: r.seconds,
-    medal: medalFor(r.seconds, course.medalThresholds),
+    splits: r.splits,
+    target: raced,
+    unlocked: !wasUnlocked && unlockedDeveloperRun(course) !== null,
+    medal: medalFor(r.seconds, medalThresholds(course)),
     previousBest: previous?.seconds ?? null,
     newBest,
-    thresholds: course.medalThresholds,
+    thresholds: medalThresholds(course),
   });
   audio.play(newBest ? Sfx.PersonalBest : Sfx.Finish);
   if (newBest) {
@@ -165,6 +216,7 @@ function finish(): void {
     const old = ghost;
     refreshCategory();
     ghost = old;
+    target = raced;
   }
 }
 
@@ -214,7 +266,7 @@ function handle(events: AnyEvent[]): void {
         hud.showToast(`Gate ${session.gate + 2} missed · go back for it`, 2);
         break;
       case SessionEvent.GatePassed:
-        hud.showToast(`Gate ${session.gate + 1} of ${course.gates.length}`);
+        hud.showSplit(session.gate, session.splits[session.gate], target);
         audio.play(Sfx.Checkpoint);
         break;
       case SessionEvent.Finished:
@@ -439,10 +491,11 @@ function handleKeys(): void {
     hud.setDebugVisible(settings.showDebug);
   }
   if (input.consumePress(Action.ToggleGhost)) {
-    settings.ghost = !settings.ghost;
+    const modes = ghostModes();
+    settings.ghost = modes[(modes.indexOf(ghostMode()) + 1) % modes.length];
     saveSettings(settings);
-    menu.syncCheckbox('ghost');
-    hud.showToast(settings.ghost ? 'Ghost on' : 'Ghost off', 0.8);
+    refreshCategory();
+    hud.showToast({ best: 'Ghost: your best', dev: 'Ghost: developer', off: 'Ghost off' }[settings.ghost] ?? '', 0.8);
   }
   if (input.consumePress(Action.Retry)) restart();
 }
@@ -509,7 +562,6 @@ function frame(now: number): void {
   // With the controller the marker shows the assisted hook point: exactly where it will catch.
   const grappleTarget = !canHook ? null : input.device === 'pad' ? assistTarget : findGrappleTarget(session.boxes, aimOrigin, aimDir, p);
   const padPreview = canThrow ? padPlacement(session.boxes, aimOrigin, aimDir, p) : null;
-  const showGhost = settings.ghost && ghost !== null;
   const hSpeed = Math.hypot(p.vel.x, p.vel.z);
   renderer.render(paused ? 0 : dt, {
     pose: { feet: drawFeet, vel: p.vel, grounded: p.grounded },
@@ -532,7 +584,8 @@ function frame(now: number): void {
     padEquipped: canThrow,
     padPreview,
     gatesPassed: session.gate,
-    ghost: showGhost ? ghost!.poseAt(session.elapsed, ghostPose) : null,
+    ghost: ghost ? ghost.poseAt(session.elapsed, ghostPose) : null,
+    ghostOf: target?.who ?? 'best',
   });
   hud.setCrosshairLocked(grappleTarget !== null);
   // Slide charge: fills over the slide time that earns the jump burst.

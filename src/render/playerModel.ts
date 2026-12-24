@@ -86,6 +86,12 @@ export interface PlayerPose {
   grounded: boolean;
 }
 
+/** Your own ghost is pale blue, the developer's gold. */
+const GHOST_TINTS = {
+  best: { color: '#bdf3ff', emissive: '#5fd8ff' },
+  dev: { color: '#ffe3a0', emissive: '#ffb52e' },
+};
+
 /**
  * The player's body: the astronaut in space, a neon-trimmed city runner at night. All motion is
  * procedural: it faces where it's going, leans into acceleration and turns, and squashes on landing.
@@ -102,6 +108,7 @@ export class PlayerModel {
   private readonly prevVel = new Vector3();
 
   private readonly ghost: boolean;
+  private ghostTint = GHOST_TINTS.best;
   private theme: Theme = 'space';
   private rig = ASTRONAUT_RIG;
   /** Everything the camera fade touches; rebuilt with the body. */
@@ -149,6 +156,16 @@ export class PlayerModel {
     if (theme !== this.theme) this.build(theme);
   }
 
+  /** Whose ghost this is, by colour. */
+  setGhostTint(who: keyof typeof GHOST_TINTS): void {
+    if (this.ghostTint === GHOST_TINTS[who]) return;
+    this.ghostTint = GHOST_TINTS[who];
+    for (const m of this.materials) {
+      m.color.set(this.ghostTint.color);
+      m.emissive.set(this.ghostTint.emissive);
+    }
+  }
+
   /** Throws away the current body and builds the one for `theme` on the same pivots. */
   private build(theme: Theme): void {
     this.theme = theme;
@@ -166,11 +183,12 @@ export class PlayerModel {
     this.arms.length = 0;
 
     const ghost = this.ghost;
+    const tint = this.ghostTint;
     const mat = (color: string, extra: MeshStandardMaterialParameters = {}) => {
       const m = new MeshStandardMaterial({
-        color: ghost ? '#bdf3ff' : color,
+        color: ghost ? tint.color : color,
         roughness: 0.6,
-        ...(ghost ? { transparent: true, opacity: 0.35, depthWrite: false, emissive: '#5fd8ff', emissiveIntensity: 0.4 } : extra),
+        ...(ghost ? { transparent: true, opacity: 0.35, depthWrite: false, emissive: tint.emissive, emissiveIntensity: 0.4 } : extra),
       });
       this.materials.push(m);
       return m;

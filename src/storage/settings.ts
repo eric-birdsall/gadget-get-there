@@ -16,7 +16,8 @@ export interface Settings {
   musicVolume: number;
   sfxVolume: number;
   showDebug: boolean;
-  ghost: boolean;
+  /** The ghost to race: 'best' (yours), 'dev' (the developer's, once gold unlocks it) or 'off'. */
+  ghost: string;
   shadows: boolean;
   /** Last level played, by id. */
   level: string;
@@ -37,7 +38,7 @@ export const DEFAULT_SETTINGS: Settings = {
   musicVolume: 0.5,
   sfxVolume: 0.8,
   showDebug: false,
-  ghost: true,
+  ghost: 'best',
   shadows: true,
   level: 'crosstown',
   inputMode: 'keys',
@@ -76,7 +77,10 @@ export function mergeKnown<T extends object>(defaults: T, saved: unknown): T {
 export function loadSettings(): Settings {
   const saved = readJson(SETTINGS_KEY) as { version?: number; data?: unknown } | null;
   if (!saved || saved.version !== SETTINGS_VERSION) return { ...DEFAULT_SETTINGS };
-  return mergeKnown(DEFAULT_SETTINGS, saved.data);
+  const settings = mergeKnown(DEFAULT_SETTINGS, saved.data);
+  // It used to be on or off.
+  if ((saved.data as { ghost?: unknown } | null)?.ghost === false) settings.ghost = 'off';
+  return settings;
 }
 
 export function saveSettings(settings: Settings): void {

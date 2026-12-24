@@ -49,8 +49,20 @@ export interface DebugInfo {
   y: number;
 }
 
+/** The run being raced: your best, or the developer's. */
+export interface RaceTarget {
+  who: 'best' | 'dev';
+  seconds: number;
+  splits: readonly number[];
+}
+
 export interface FinishInfo {
   seconds: number;
+  splits: readonly number[];
+  /** What the gate times are compared with, if anything. */
+  target: RaceTarget | null;
+  /** This run's gold just unlocked the developer's ghost. */
+  unlocked: boolean;
   medal: Medal;
   previousBest: number | null;
   newBest: boolean;
@@ -114,9 +126,21 @@ export class Hud {
     this.hint.classList.toggle('show', state === AttemptState.Ready);
   }
 
-  /** The level's best, under the timer. */
-  setPersonalBest(seconds: number | null): void {
-    this.pbLine.textContent = seconds === null ? 'No best yet' : `PB ${formatTime(seconds)}`;
+  /** The level's best, under the timer, and the developer's time while racing it. */
+  setPersonalBest(seconds: number | null, developer: number | null): void {
+    this.pbLine.textContent =
+      (seconds === null ? 'No best yet' : `PB ${formatTime(seconds)}`) + (developer === null ? '' : ` · racing developer ${formatTime(developer)}`);
+  }
+
+  /** On passing a gate: the time there, and how far ahead or behind the run being raced. */
+  showSplit(gate: number, seconds: number, target: RaceTarget | null): void {
+    const there = target?.splits[gate];
+    const text = `Gate ${gate + 1} · ${formatTime(seconds)}`;
+    if (there === undefined) this.showToast(text, 2);
+    else {
+      const delta = seconds - there;
+      this.showToast(`${text} · ${formatDelta(delta)}`, 2, delta < 0 ? 'ahead' : 'behind');
+    }
   }
 
   /**
@@ -179,8 +203,9 @@ export class Hud {
     this.crosshair.classList.toggle('locked', locked);
   }
 
-  showToast(text: string, seconds = 1.2): void {
+  showToast(text: string, seconds = 1.2, tone: '' | 'ahead' | 'behind' = ''): void {
     this.toast.textContent = text;
+    this.toast.dataset.tone = tone;
     this.toast.classList.add('show');
     window.clearTimeout(this.toastTimer);
     this.toastTimer = window.setTimeout(() => this.toast.classList.remove('show'), seconds * 1000);
@@ -212,6 +237,24 @@ export class Hud {
     } else {
       row('Personal best', formatTime(info.seconds));
     }
+    const target = info.target;
+    if (target?.who === 'dev') {
+      const delta = info.seconds - target.seconds;
+      row('vs developer', formatDelta(delta), delta < 0 ? 'delta-good' : 'delta-bad');
+    }
+    // Each gate's time, then how it compares with the run being raced.
+    info.splits.forEach((seconds, i) => {
+      const there = target?.splits[i];
+      row(`Gate ${i + 1}`, formatTime(seconds), 'split');
+      if (there === undefined) return;
+      const d = document.createElement('span');
+      d.className = seconds < there ? 'delta-good' : 'delta-bad';
+      d.textContent = ` ${formatDelta(seconds - there)}`;
+      rows.lastElementChild!.append(d);
+    });
+    const unlock = el('result-unlock');
+    unlock.classList.toggle('hidden', !info.unlocked);
+    unlock.textContent = `Developer ghost unlocked · ${keyName(this.bindings, Action.ToggleGhost)} to race it`;
     const t = info.thresholds;
     el('result-targets').textContent = `Gold ${t.goldSeconds}s · Silver ${t.silverSeconds}s · Bronze ${t.bronzeSeconds}s`;
   }

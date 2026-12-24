@@ -52,6 +52,8 @@ export interface SessionInput extends PlayerInput {
 
 export interface RunResult {
   seconds: number;
+  /** Run time at each gate. */
+  splits: number[];
   ghost: GhostData;
 }
 
@@ -130,6 +132,8 @@ export class RunSession {
   attempt = 0;
   /** Index of the last gate passed this attempt, or -1. */
   gate = -1;
+  /** Run time at each gate passed this attempt. */
+  splits: number[] = [];
   /** Inside a gate out of order right now, so it's reported once per pass. */
   private atWrongGate = false;
   /** Gadgets in slot order (0 to MAX_SLOTS, each once). */
@@ -205,6 +209,7 @@ export class RunSession {
     this.state = AttemptState.Ready;
     this.elapsed = 0;
     this.gate = -1;
+    this.splits = [];
     this.atWrongGate = false;
     this.result = null;
     this.facing = this.spawnYaw = this.course.start.yaw;
@@ -324,6 +329,7 @@ export class RunSession {
     // Fast enough to go through two in one tick is impossible, but overlapping gates aren't.
     while (this.gate + 1 < gates.length && inVolume(p, gates[this.gate + 1])) {
       this.gate++;
+      this.splits.push(this.elapsed);
       this.saveGadgets();
       this.events.push(SessionEvent.GatePassed);
     }
@@ -337,6 +343,7 @@ export class RunSession {
       for (const g of this.gadgets) g.resetTransientState(p);
       this.result = {
         seconds: this.elapsed,
+        splits: this.splits,
         ghost: this.recorder.finish(),
       };
       this.events.push(SessionEvent.Finished);

@@ -92,6 +92,21 @@ describe('gates and falls', () => {
     expect(s.step(idleInput())).toContain(SessionEvent.Finished);
   });
 
+  it('each gate records its time, a fall keeps it, a retry clears it', () => {
+    const s = new RunSession(tiny);
+    s.step({ ...idleInput(), forward: 1 });
+    s.player.pos.set(0, 0, -10);
+    s.step(idleInput());
+    const at = s.elapsed;
+    expect(s.splits).toEqual([at]);
+    s.player.pos.y = s.killY - 1;
+    s.step(idleInput());
+    expect(s.gate).toBe(0);
+    expect(s.splits).toEqual([at]);
+    s.restart();
+    expect(s.splits).toEqual([]);
+  });
+
   it('gates count only in order', () => {
     const course: CourseDefinition = {
       ...tiny,

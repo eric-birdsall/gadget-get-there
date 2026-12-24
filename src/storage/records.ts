@@ -11,6 +11,8 @@ export interface PersonalBest {
   seconds: number;
   /** Epoch ms. */
   date: number;
+  /** Run time at each gate; empty for bests from before splits. */
+  splits: number[];
   ghost: GhostData | null;
 }
 
@@ -35,6 +37,7 @@ function load(): RecordTable {
     if (!isValidBest(best)) continue;
     out[level] = {
       seconds: best.seconds,
+      splits: Array.isArray(best.splits) && best.splits.every((s) => Number.isFinite(s)) ? best.splits : [],
       date: typeof best.date === 'number' ? best.date : 0,
       ghost: isValidGhost(best.ghost) ? best.ghost : null,
     };

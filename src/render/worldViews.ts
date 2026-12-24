@@ -215,7 +215,7 @@ export class PadViews {
   }
 }
 
-/** The personal-best ghost: a translucent copy of the player, with its rope when it swung. */
+/** The ghost being raced (your best or the developer's): a translucent copy of the player, with its rope when it swung. */
 export class GhostView {
   readonly group = new Group();
   readonly model = new PlayerModel(true);

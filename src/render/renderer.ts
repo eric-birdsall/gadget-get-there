@@ -59,6 +59,7 @@ export interface RenderFrame {
   padPreview: { pos: Vector3; normal: Vector3 } | null;
   gatesPassed: number;
   ghost: GhostPose | null;
+  ghostOf: 'best' | 'dev';
 }
 
 /** Below this camera distance the player model fades so it doesn't fill the screen. */
@@ -250,6 +251,7 @@ export class Renderer {
     this.rope.set(f.grappleRope ? this.hand : null, f.grappleRope);
     this.pads.update(dt, f.pad, f.padPreview, !!f.padPreview, f.padEquipped);
     this.flags.setReached(f.gatesPassed);
+    this.ghost.model.setGhostTint(f.ghostOf);
     this.ghost.update(dt, f.ghost, GRAPPLE_CONFIG.handHeight);
 
     // Keep the sun's shadow map centred on the player.

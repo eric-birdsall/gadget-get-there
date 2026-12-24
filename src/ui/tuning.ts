@@ -98,6 +98,11 @@ function changedValues(): string {
   return lines.length ? lines.join('\n') : '(all defaults)';
 }
 
+/** Whether anything that changes how a run plays (all but the camera) is off its shipped value. */
+export function physicsTuned(): boolean {
+  return TUNABLES.some((t) => t.name !== 'CAMERA_CONFIG' && Object.entries(numbersOf(t.obj)).some(([k, v]) => t.defaults[k] !== v));
+}
+
 function autoRange(v: number): Range {
   const max = v === 0 ? 1 : Math.abs(v) * 3;
   return [Math.min(0, v * 3), max, Math.max(0.001, Number((max / 200).toPrecision(1)))];

@@ -1,6 +1,7 @@
 import { Vector3 } from 'three';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { RecordStore } from '../storage/records';
+import { loadSettings } from '../storage/settings';
 import { GHOST_STRIDE, type GhostData, GhostPlayer, GhostRecorder, type GhostPose, isValidGhost } from './ghost';
 import { Medal, medalFor } from './medals';
 
@@ -44,6 +45,7 @@ describe('personal bests', () => {
   const run = (seconds: number, g: GhostData | null = null) => ({
     seconds,
     date: 1,
+    splits: [seconds / 2],
     ghost: g,
   });
 
@@ -93,6 +95,23 @@ describe('personal bests', () => {
     const b = new RecordStore().best('c');
     expect(b?.seconds).toBe(31);
     expect(b?.ghost).toBeNull();
+  });
+
+  it('keep their gate times; bests from before splits have none', () => {
+    new RecordStore().submit('c', run(30));
+    expect(new RecordStore().best('c')?.splits).toEqual([15]);
+    localStorage.setItem('gadget-get-there.records', JSON.stringify({ version: 3, levels: { c: { seconds: 31, date: 1, ghost: null } } }));
+    expect(new RecordStore().best('c')).toMatchObject({ seconds: 31, splits: [] });
+  });
+
+  it('the old ghost on/off setting carries over', () => {
+    const save = (ghost: unknown) => localStorage.setItem('gadget-get-there.settings', JSON.stringify({ version: 1, data: { ghost } }));
+    save(false);
+    expect(loadSettings().ghost).toBe('off');
+    save(true);
+    expect(loadSettings().ghost).toBe('best');
+    save('dev');
+    expect(loadSettings().ghost).toBe('dev');
   });
 
   it('storage being unavailable does not stop play', () => {

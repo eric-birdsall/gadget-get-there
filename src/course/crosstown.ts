@@ -31,7 +31,7 @@ export const crosstown: CourseDefinition = {
   name: 'Crosstown',
   environmentTheme: 'day',
   start: { pos: [0, 20, 8], yaw: 0 },
-  // Placeholders until the developer time is set: the bot does 17-19 s on its best routes, 32 s on foot.
+  // Only until there's a developer run (developer.ts): the bot does 17-19 s on its best routes, 32 s on foot.
   medalThresholds: { goldSeconds: 21, silverSeconds: 25, bronzeSeconds: 32 },
   kit: [
     { gadget: GadgetId.Grapple, charges: 2 },
