@@ -49,12 +49,16 @@ export function blastLaunch(at: Vector3, normal: Vector3, feet: Vector3, vel: Ve
   return out;
 }
 
-/** The throw's starting velocity: from the hand to whatever is under the crosshair. */
+/** The throw's starting velocity: lobbed from the hand to land on whatever is under the crosshair. */
 function throwVelocity(boxes: readonly Box[], aimOrigin: Vector3, aimDir: Vector3, from: Vector3): Vector3 {
   const reach = SHOCKWAVE_CONFIG.aimRange + aimOrigin.distanceTo(from);
   const hit = raycast(boxes, aimOrigin, aimDir, reach);
   const target = hit ? hit.point : aimOrigin.clone().addScaledVector(aimDir, reach);
-  return target.sub(from).normalize().multiplyScalar(SHOCKWAVE_CONFIG.throwSpeed);
+  const t = target.sub(from).length() / SHOCKWAVE_CONFIG.throwSpeed;
+  target.divideScalar(Math.max(t, 1e-3));
+  // Aimed as much above it as it will drop on the way.
+  target.y += 0.5 * SHOCKWAVE_CONFIG.gravity * t;
+  return target;
 }
 
 /** Where a throw is after `t` seconds. */
@@ -104,6 +108,15 @@ export function shockPreview(boxes: readonly Box[], aimOrigin: Vector3, aimDir: 
   if (!g.normal) return null;
   const t = g.t + g.fuse;
   const feet = player.pos.clone().addScaledVector(player.vel, t);
+  // Running into a wall stops you there.
+  const travel = new Vector3(player.vel.x * t, 0, player.vel.z * t);
+  const far = travel.length();
+  if (far > 0) {
+    travel.divideScalar(far);
+    const middle = player.pos.clone().setY(player.pos.y + PLAYER_SHAPE.height / 2);
+    const wall = raycast(boxes, middle, travel, far + PLAYER_SHAPE.radius);
+    if (wall && wall.normal.y < 0.1) feet.copy(player.pos).addScaledVector(travel, Math.max(0, wall.distance - PLAYER_SHAPE.radius)).setY(player.pos.y + player.vel.y * t);
+  }
   if (!player.grounded) {
     // Falling, but not through the floor.
     feet.y -= 0.5 * MOVEMENT_CONFIG.gravity * t * t;
@@ -114,8 +127,13 @@ export function shockPreview(boxes: readonly Box[], aimOrigin: Vector3, aimDir: 
   return { pos: g.pos, normal: g.normal, launch: blastLaunch(g.pos, g.normal, feet, player.vel, new Vector3()) };
 }
 
+/** For one that has landed: what it would do to you if it went off right now. */
+export function shockArmed(g: Grenade, player: PlayerState): ShockPreview | null {
+  return g.normal && { pos: g.pos, normal: g.normal, launch: blastLaunch(g.pos, g.normal, player.pos, player.vel, new Vector3()) };
+}
+
 /**
- * Press to throw a grenade at whatever is under the crosshair. It sticks, and a moment later its
+ * Press to throw a grenade at whatever is under the crosshair. It sticks, and half a second later its
  * shockwave throws you away from it if you're close. One out at a time; one that doesn't catch
  * you costs nothing.
  */

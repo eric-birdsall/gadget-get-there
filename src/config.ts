@@ -274,18 +274,18 @@ export const SHOCKWAVE_CONFIG = {
   aimRange: 60,
   /** One that has hit nothing by now is gone, s. */
   maxFlight: 2,
-  /** From landing to going off, s: long enough to run past it. */
-  fuse: 0.3,
+  /** From landing to going off, s: throw it well ahead and time your run onto it. */
+  fuse: 0.5,
   /** The blast reaches this far from its centre to yours, m. */
   radius: 5.5,
-  /** It pushes as if from this far behind the surface it's stuck to, so blasts near your feet send you more up than along, m. */
-  depth: 0.5,
+  /** It pushes as if from this far behind the surface it's stuck to, so blasts near your feet send you more up than along, m. More makes timing it for height more forgiving. */
+  depth: 1.5,
   /** Speed it gives you, straight away from it, m/s. The same anywhere in reach. */
-  power: 19,
+  power: 27,
   /** It can't take you past this horizontal speed (one you already had is kept), so blasts don't stack into huge skips, m/s. */
-  maxHorizontal: 24,
+  maxHorizontal: 34,
   /** The least upward speed it gives, m/s. */
-  minLift: 10,
+  minLift: 14,
   /** The grenade's own radius, m. */
   size: 0.16,
 };

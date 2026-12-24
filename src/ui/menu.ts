@@ -438,9 +438,9 @@ export class Menu {
         targets.className = 'targets';
         const t = l.thresholds;
         targets.innerHTML =
-          `<span><span class="medal-dot gold"></span> ${t.goldSeconds} s</span>` +
-          `<span><span class="medal-dot silver"></span> ${t.silverSeconds} s</span>` +
-          `<span><span class="medal-dot bronze"></span> ${t.bronzeSeconds} s</span>`;
+          `<span>Gold ${t.goldSeconds} s</span>` +
+          `<span>Silver ${t.silverSeconds} s</span>` +
+          `<span>Bronze ${t.bronzeSeconds} s</span>`;
         const developer = document.createElement('div');
         developer.className = 'detail';
         if (l.developer !== null) {

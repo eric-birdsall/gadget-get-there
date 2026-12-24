@@ -14,7 +14,7 @@ export interface ShockFrame {
   /** Where the last one went off, and how long ago. */
   blast: Vector3 | null;
   sinceBlast: number;
-  /** Where a throw would land and launch you; null when there's none to throw. */
+  /** Where a throw would land and launch you, or what the landed one would do right now. */
   preview: ShockPreview | null;
 }
 

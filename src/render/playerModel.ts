@@ -256,7 +256,7 @@ export class PlayerModel {
     this.wingMat?.dispose();
     const city = theme === 'city';
     const wingMat = new MeshStandardMaterial({
-      color: ghost ? '#bdf3ff' : city ? '#f2641c' : '#ff7a2f',
+      color: ghost ? '#bdf3ff' : city ? '#8b8c90' : '#ff7a2f',
       side: DoubleSide,
       transparent: true,
       opacity: ghost ? 0.25 : 0.85,

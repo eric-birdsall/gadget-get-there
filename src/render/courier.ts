@@ -14,7 +14,7 @@ import {
   Vector3,
 } from 'three';
 
-// The city's player: a night courier. A hi-vis orange shell with its hood up over goggles and a
+// The city's player: a night courier. A pale gray shell with its hood up over goggles and a
 // neck gaiter, charcoal joggers, pale high-top trainers and a slim roll-top pack. One continuous
 // body: every part is lofted from cross-sections and skinned to a skeleton with real knees,
 // elbows, ankles and a spine, posed by targets for the feet (solved with two-bone IK) and angles
@@ -361,16 +361,16 @@ export class Courier {
   }
 
   private sculpt(s: Sculptor, mat: MaterialMaker): void {
-    const shell = mat('#ff6a1f', { roughness: 0.62, emissive: '#ff5a14', emissiveIntensity: 0.2 });
-    const shellDark = mat('#b8430f', { roughness: 0.75, emissive: '#b8430f', emissiveIntensity: 0.12 });
-    const cloth = mat('#4a4f5e', { roughness: 0.9 });
-    const black = mat('#23262f', { roughness: 0.65 });
-    const pack = mat('#6b7284', { roughness: 0.8 });
-    const shoe = mat('#e9e6de', { roughness: 0.6 });
+    const shell = mat('#b9babd', { roughness: 0.62, emissive: '#b9babd', emissiveIntensity: 0.16 });
+    const shellDark = mat('#6e6f73', { roughness: 0.75, emissive: '#6e6f73', emissiveIntensity: 0.12 });
+    const cloth = mat('#424346', { roughness: 0.9 });
+    const black = mat('#1d1d1f', { roughness: 0.65 });
+    const pack = mat('#2f3032', { roughness: 0.8 });
+    const shoe = mat('#ececec', { roughness: 0.6 });
     const skin = mat('#a86f4e', { roughness: 0.55, emissive: '#7a3f22', emissiveIntensity: 0.15 });
-    const silver = mat('#dfe7ee', { roughness: 0.35, metalness: 0.3, emissive: '#cfe0ee', emissiveIntensity: 0.35 });
-    const lens = mat('#1c5c70', { roughness: 0.06, metalness: 0.85, emissive: '#1fb6d8', emissiveIntensity: 0.35 });
-    const light = mat('#ff4a3d', { emissive: '#ff2a1c', emissiveIntensity: 1.6 });
+    const silver = mat('#f2f2f2', { roughness: 0.35, metalness: 0.3, emissive: '#e6e6e6', emissiveIntensity: 0.4 });
+    const lens = mat('#3a3b3e', { roughness: 0.06, metalness: 0.85, emissive: '#8a8c90', emissiveIntensity: 0.3 });
+    const light = mat('#ffffff', { emissive: '#ffffff', emissiveIntensity: 1.2 });
 
     const torso = (v: Vector3): Weights => {
       const chest = smooth(SPINE_Y + 0.02, CHEST_Y + 0.02, v.y);
@@ -474,7 +474,7 @@ export class Courier {
       s.loft(cloth, [ring(x + side * 0.072, 0.755, 0, 0.01, 0.045, 0.045, 4), ring(x + side * 0.076, 0.75, 0, 0.018, 0.052, 0.052, 4), ring(x + side * 0.066, 0.64, 0, 0.018, 0.05, 0.05, 4), ring(x + side * 0.062, 0.632, 0, 0.01, 0.045, 0.045, 4)], leg, { segments: 20, steps: 2 });
       s.loft(silver, [ring(x, 0.315, 0.009, 0.05, 0.05, 0.062), ring(x, 0.314, 0.009, 0.061, 0.06, 0.0745), ring(x, 0.288, 0.01, 0.06, 0.059, 0.0735), ring(x, 0.287, 0.01, 0.05, 0.05, 0.062)], leg, { segments: 26, steps: 1 });
 
-      // High-top trainers, lofted heel to toe: pale upper, orange collar, a thick pale sole.
+      // High-top trainers, lofted heel to toe: pale upper, gray collar, a thick pale sole.
       const foot = only(B.foot[i]);
       const along = { across: new Vector3(1, 0, 0), deep: new Vector3(0, 1, 0), segments: 22, steps: 4 };
       const out = side * 0.006;

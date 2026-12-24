@@ -439,10 +439,28 @@ Replaces picking gadgets, fixed budgets and the checkpoint setting.
 - Restart (R, or the menu) and falls both go back to that spot, facing the same way, with every charge. Falls don't use the gates: the point is to repeat one bit.
 - Nothing is timed: no clock, splits, ghost, finish or records. "Back to timed runs" leaves it, and so does changing level. The spot isn't saved between visits.
 
-## Shockwave grenade (built; replaces the launch pad)
-- Same place in the kit (1 on Crosstown). The launch pad is benched with its code and tests kept, like the jetpack and wingsuit.
-- Throw it at any surface, walls included. It sticks, and 0.3 s later pushes you directly away from it: 19 m/s anywhere within 5.5 m, on top of your speed. Underfoot is up, behind you is on, ahead of you is back.
-- The fuse is the difference from Fortnite's, which goes off on landing: at 13 m/s that puts the blast in front of you. With it, you throw just ahead and run past.
-- An arrow shows the launch you'd get by carrying on as you are. A blast that misses you is free, like a missed zip.
-- It can't take you past 24 m/s sideways. Uncapped, it and the dash crossed the canyon and the drop in one flight, which made every other route pointless. With the cap, crossing takes a zip plus either.
-- Bests were set with the pad, so they're dropped (records v5).
+## Shockwave grenade (tried, benched; the launch pad is back)
+It replaced the launch pad on Crosstown for a while. The launch pad has its place in the kit back, and Crosstown its 75 m canyon and 22/26/34 s medals. The grenade's code, visuals, sounds, tests and the route bot's grenade throws (`bomb` waypoints) are kept, like the jetpack's and wingsuit's, but no level uses it.
+
+**How it works.** Throw it at any surface, walls included. It sticks, and after a fuse pushes you directly away from it, on top of your speed: underfoot is up, behind you is on, ahead of you is back. An arrow shows the launch you'd get. A blast that misses you is free.
+
+**Where the numbers ended up** (`SHOCKWAVE_CONFIG`): 27 m/s anywhere within 5.5 m (about 14 m up from underfoot), at most 34 m/s sideways, 0.5 s fuse.
+
+**What was learned**
+- Power: 19 m/s (about 7 m up) felt weak. Doubling the height and distance means multiplying the speeds by the square root of 2, not by 2.
+- Height: pushing as if from 1.5 m below the surface (`depth`) sends you more up than along. With it, a blast within 2 m of your feet gets you up the 6.5 m starting wall; without it, it had to be almost exactly underfoot.
+- Fuse: Fortnite's goes off on landing, but at 13 m/s that's nearly always in front of you, throwing you back. 0.3 s, 1 s and 0.5 s were tried; no delay was settled on. At 0.5 s you throw about 9 m ahead at a full run.
+- Long throws have to be lobbed to land at the crosshair, or they fall well short.
+
+**The unsolved problem: grenade plus dash.** At full power, that pair crosses the canyon and lands at about 40 m/s, and a plain jump then clears the final drop too. That's about 5 s better than the bot's usual grenade-and-dash crossing, so it would probably be the only route worth running.
+- Widening the canyon to 89 m (with the way round moved in to x -28) didn't stop it: the speed carries over the landing.
+- 75% of the height and distance made it rare, only after a fast approach (13 of about 1,900 tries, from 212). 75% of the launch speed ended it, but also ended grenade plus dash as a way across, with little more height than the original.
+- Not tried: an obstacle on the roof after the canyon, or a lower sideways limit with the height kept.
+
+**Before bringing it back:** solve that and test for it (carry on after the landing, from approaches up to 24 m/s; checking only where you land misses it), settle the fuse, re-time Crosstown's routes, and raise the records version.
+
+## Grayscale menu and courier (built)
+- The menu, its pop-ups and the finish card are black, white and grays only: no gradients, glows or panels, one typeface, thin lines, and one solid white button per screen. The city behind goes gray too while the menu is open.
+- Without color, medals are named in words, and the finish card's splits are bright when ahead and dim when behind, with their signs.
+- In play nothing changes color: the HUD, the ahead/behind splits, the gadget markers and the city keep theirs, because there they tell you something.
+- The courier is the same model in grays: a pale jacket (it has to stand out against the dark city, as the orange did), charcoal joggers, a near-black pack, white trainers and reflective bands. Ghosts keep their blue and gold.

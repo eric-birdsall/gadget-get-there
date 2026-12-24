@@ -45,7 +45,7 @@ export const GADGETS: readonly GadgetDefinition[] = [
     id: GadgetId.Shockwave,
     displayName: 'Shockwave Grenade',
     unit: 'uses',
-    summary: 'Throw it at any surface. A moment after it lands it blasts you directly away from it: underfoot sends you up, behind you sends you forward. The arrow shows where you would go. A blast that misses you is free.',
+    summary: 'Throw it at any surface. Half a second after it lands it blasts you directly away from it: underfoot sends you up, behind you sends you forward. The arrow shows where you would go. A blast that misses you is free.',
     stats: [
       ['Blast', `${SHOCKWAVE_CONFIG.power} m/s, on top of your speed`],
       ['Reach', `${SHOCKWAVE_CONFIG.radius} m`],

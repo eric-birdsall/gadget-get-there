@@ -6,7 +6,7 @@ import { developerRun, medalThresholds } from './course/developer';
 import type { CourseDefinition } from './course/types';
 import { GrappleGadget, type GrappleTarget, assistedGrappleTarget, findGrappleTarget, handPosition } from './gadgets/grapple';
 import { LaunchPadGadget, padPlacement } from './gadgets/launchPad';
-import { ShockwaveGadget, shockPreview } from './gadgets/shockwave';
+import { ShockwaveGadget, shockArmed, shockPreview } from './gadgets/shockwave';
 import { DashGadget } from './gadgets/dash';
 import { JetpackGadget } from './gadgets/jetpack';
 import { WingsuitGadget } from './gadgets/wingsuit';
@@ -620,7 +620,8 @@ function frame(now: number): void {
       grenade: shock.grenade,
       blast: shock.blast,
       sinceBlast: shock.sinceBlast,
-      preview: live && !shock.grenade && shock.remaining > 0 ? shockPreview(session.boxes, aimOrigin, aimDir, p) : null,
+      // Before the throw, where it would send you; once it lands, what it would do right now.
+      preview: !live ? null : shock.grenade ? shockArmed(shock.grenade, p) : shock.remaining > 0 ? shockPreview(session.boxes, aimOrigin, aimDir, p) : null,
     },
     gatesPassed: session.gate,
     // No clock to race against in practice.

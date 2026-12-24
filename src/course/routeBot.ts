@@ -1,7 +1,8 @@
 import { Vector3 } from 'three';
-import { DT } from '../config';
+import { DT, SHOCKWAVE_CONFIG } from '../config';
 import { handPosition } from '../gadgets/grapple';
-import type { GadgetId } from '../gadgets/types';
+import { ShockwaveGadget } from '../gadgets/shockwave';
+import { GadgetId } from '../gadgets/types';
 import { type AnyEvent, AttemptState, type RunSession, type SessionInput, SessionEvent, idleInput } from '../game/session';
 import { raycast } from '../sim/collision';
 
@@ -21,7 +22,9 @@ export interface Waypoint {
   kick?: boolean;
   /** On becoming the target: hook this point and hold until `releaseZ` is passed (or, climbing, `releaseY`). */
   grapple?: { at: [number, number, number]; releaseZ: number; releaseY?: number };
-  /** On becoming the target: throw a pad or a grenade at this point. */
+  /** Throw a grenade at this point ahead of time, so that it goes off on reaching this waypoint. */
+  bomb?: [number, number, number];
+  /** On becoming the target: throw a pad at this point. */
   pad?: [number, number, number];
   /** From here on, press and hold this gadget's slot key (slot 1's until a route says otherwise). */
   select?: GadgetId;
@@ -64,6 +67,8 @@ export function runRoute(session: RunSession, route: Waypoint[], maxSeconds = 12
     if (pressed) input.usePressed[i] = true;
   };
   let entered = -1;
+  /** The last waypoint whose grenade has been thrown. */
+  let bombed = -1;
   const events: AnyEvent[] = [];
   const before = new Vector3();
   let fellAt: Vector3 | null = null;
@@ -77,9 +82,35 @@ export function runRoute(session: RunSession, route: Waypoint[], maxSeconds = 12
     const dz = aim.z - p.pos.z;
     input.yaw = Math.atan2(-dx, -dz);
     const speed = Math.hypot(p.vel.x, p.vel.z);
+    // A grenade for a waypoint ahead: throw once the way there takes as long as it does to go off,
+    // then ease off if early, to arrive as it does.
+    let limit = wp.maxSpeed;
+    const next = route.findIndex((w, i) => i >= target && w.bomb);
+    const grenade = session.find(ShockwaveGadget)?.grenade;
+    if (next >= 0 && (next > bombed || grenade)) {
+      let way = Math.hypot(dx, dz);
+      for (let i = route.indexOf(aim); i < next; i++) way += Math.hypot(route[i + 1].x - route[i].x, route[i + 1].z - route[i].z);
+      handPosition(p, hand);
+      const throwAt = new Vector3(...route[next].bomb!).sub(hand);
+      const dist = throwAt.length();
+      throwAt.divideScalar(dist);
+      const flight = dist / SHOCKWAVE_CONFIG.throwSpeed;
+      if (next > bombed) {
+        const clear = (raycast(session.boxes, hand, throwAt, dist + 2)?.distance ?? 0) > dist - 0.5;
+        if (clear && way / Math.max(speed, 10) <= SHOCKWAVE_CONFIG.fuse + flight) {
+          input.aimOrigin = hand.clone();
+          input.aimDir = throwAt;
+          use(input, session.loadout.indexOf(GadgetId.Shockwave), true);
+          bombed = next;
+        }
+      } else if (grenade) {
+        const left = grenade.normal ? grenade.fuse : SHOCKWAVE_CONFIG.fuse + flight;
+        limit = Math.min(limit ?? Infinity, way / Math.max(left, 0.05));
+      }
+    }
     // Over the speed limit: brake on the ground, stop steering forward in the air.
     input.forward = 1;
-    if (wp.maxSpeed !== undefined && speed > wp.maxSpeed + 0.5) {
+    if (limit !== undefined && speed > limit + 0.5) {
       if (!p.grounded) input.forward = 0;
       else {
         // Brake and steer at once: pull back against the travel, plus toward the target.
@@ -141,11 +172,13 @@ export function runRoute(session: RunSession, route: Waypoint[], maxSeconds = 12
       // Back to the nearest waypoint at or before where we respawned.
       target = nearestWaypoint(route, p.pos);
       entered = -1;
+      bombed = -1;
       if (falls > 6) break;
       continue;
     }
-    // Stay on a grapple waypoint until the rope is let go.
-    if (!holding && Math.hypot(dx, dz) < 2.5) target = Math.min(target + 1, route.length - 1);
+    // Stay on a grapple waypoint until the rope is let go, and on a grenade's until it goes off.
+    const waiting = wp.bomb && session.find(ShockwaveGadget)?.grenade;
+    if (!holding && !waiting && Math.hypot(dx, dz) < 2.5) target = Math.min(target + 1, route.length - 1);
   }
   return {
     finished: session.state === AttemptState.Finished,
