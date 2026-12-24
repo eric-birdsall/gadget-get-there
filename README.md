@@ -20,7 +20,7 @@ Pushing to `main` runs the tests, builds, and deploys to GitHub Pages (`.github/
 
 Click **Play** to go fullscreen and capture the mouse. Esc pauses (the run clock freezes too) and a second Esc leaves fullscreen; Resume goes back in. In Chrome/Edge holding Esc also exits; Safari and Firefox exit fullscreen on the first Esc.
 
-Every level gives everyone the same few gadget charges: on Crosstown, 2 zips, 1 dash and 1 launch pad. Charges only save time (you can always finish on foot), and there are more good places to spend them than charges. Each gadget has its own key: E for slot 1, Q for slot 2, F for slot 3, so they can be combined. Gates must be passed in order; between them, any route goes. A fall puts you back at the last gate with the clock running and the charges you had there.
+Every level gives everyone the same few gadget charges: on Crosstown, 2 zips, 1 dash and 1 shockwave grenade. Charges only save time (you can always finish on foot), and there are more good places to spend them than charges. Each gadget has its own key: E for slot 1, Q for slot 2, F for slot 3, so they can be combined. Gates must be passed in order; between them, any route goes. A fall puts you back at the last gate with the clock running and the charges you had there.
 
 | Action | Keys |
 |---|---|
@@ -32,7 +32,7 @@ Every level gives everyone the same few gadget charges: on Crosstown, 2 zips, 1 
 | Wall run | Jump at a wall beside you while moving fast along it; you run along it for up to 1.4 s |
 | Wall jump | Space while wall running (or touching a wall at your side in the air): kick off away and up |
 | Mantle a ledge | Hold Space in the air while moving into a ledge up to ~1 m above your head |
-| Use gadgets | E (slot 1), Q (slot 2), F (slot 3). Grapple: hold to zip straight to any surface under the crosshair (above, level or below; let go any time to fly on) · dash thruster: press to dash · launch pad: press to throw, step on it to launch |
+| Use gadgets | E (slot 1), Q (slot 2), F (slot 3). Grapple: hold to zip straight to any surface under the crosshair (above, level or below; let go any time to fly on) · dash thruster: press to dash · shockwave grenade: press to throw at any surface; a moment after it lands it blasts you directly away from it (the arrow shows where) |
 | Rebind keys | Settings → Key bindings |
 | Retry from start (or your practice spot) | R (or Enter) |
 | Switch ghost (your best / developer / off) | G |
@@ -59,7 +59,7 @@ src/
   sim/                 pure simulation, no DOM: unit-tested
     collision.ts       oriented boxes, capsule-vs-box contacts, raycasts
     player.ts          kinematic character controller (fixed 120 Hz tick)
-  gadgets/             grappling hook, rollerblades, launch pad (one runtime per attempt)
+  gadgets/             grappling hook, dash, shockwave grenade, and the benched launch pad, jetpack and wingsuit (one runtime per attempt)
   game/session.ts      attempt state machine, clock, gates, finish, falls/respawn
   game/practice.ts     practice spots: standing room, and the way the course runs (map: ui/practiceMap.ts)
   game/ghost.ts        PB ghost recording (20 Hz) and interpolated playback
@@ -72,8 +72,8 @@ src/
   course/courses.ts    the level list for the selector
   course/routeBot.ts   scripted player used by tests to prove every gadget can finish
   render/              Three.js scene, the courier (courier.ts), camera, anchors/rope/pads/ghost/gate
-  audio/audio.ts       Web Audio: synthesized SFX, and the music track
-  audio/music/         the looping track (made from music/ by music/make_loop.sh)
+  audio/audio.ts       Web Audio: synthesized SFX, and the music
+  audio/music/         the tracks, played in a shuffled order (start and end beats in audio.ts)
   input/input.ts       remappable keyboard + pointer-lock mouse (free-cursor fallback)
   ui/                  HUD, finish card, pause menu, tuning panel
   storage/             versioned settings and personal bests that fail safe

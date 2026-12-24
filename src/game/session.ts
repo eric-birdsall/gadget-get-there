@@ -4,6 +4,7 @@ import { rooftopBuildings } from '../course/buildings';
 import type { CourseDefinition, TriggerVolume } from '../course/types';
 import { GrappleGadget } from '../gadgets/grapple';
 import { LaunchPadGadget } from '../gadgets/launchPad';
+import { ShockwaveGadget } from '../gadgets/shockwave';
 import { gadgetDefinition } from '../gadgets/registry';
 import { type GadgetContext, GadgetEvent, GadgetId, type GadgetRuntime } from '../gadgets/types';
 import { type Box, makeBox } from '../sim/collision';
@@ -279,11 +280,11 @@ export class RunSession {
     });
     const moveInput = live ? input : { ...input, forward: 0, right: 0, jump: false };
     const grapple = this.find(GrappleGadget);
-    // A fresh press of another gadget cuts the rope (no release boost). Throwing a pad doesn't:
-    // it doesn't move you.
+    // A fresh press of another gadget cuts the rope (no release boost). Throwing a pad or a
+    // grenade doesn't: it doesn't move you.
     if (grapple?.attached) {
       const cut = this.gadgets.some(
-        (g) => g !== grapple && !(g instanceof LaunchPadGadget) && g.remaining > 0 && ctxs.get(g)!.input.pressed,
+        (g) => g !== grapple && !(g instanceof LaunchPadGadget || g instanceof ShockwaveGadget) && g.remaining > 0 && ctxs.get(g)!.input.pressed,
       );
       if (cut) this.cutRope(grapple);
     }
@@ -296,8 +297,8 @@ export class RunSession {
     if (this.player.justMantled && grapple?.attached) this.cutRope(grapple);
     for (const g of order) {
       g.afterMove(ctxs.get(g)!);
-      // A pad launch while hooked cuts the rope, which would otherwise fight the launch.
-      if (g instanceof LaunchPadGadget && g.launchedThisTick && grapple?.attached) this.cutRope(grapple);
+      // A pad launch or blast while hooked cuts the rope, which would otherwise fight the launch.
+      if ((g instanceof LaunchPadGadget || g instanceof ShockwaveGadget) && g.launchedThisTick && grapple?.attached) this.cutRope(grapple);
     }
 
     const p = this.player;
@@ -384,8 +385,8 @@ export const MAX_SLOTS = 3;
 
 /**
  * Gadgets act each tick in this order, whatever their slots: the grapple hooks before the others
- * check for a rope, the pad launches before the grapple constrains, and the jetpack decides
+ * check for a rope, the pad and grenade launch before the grapple constrains, and the jetpack decides
  * whether it's thrusting before the wingsuit (which pauses for it).
  */
-const TICK_ORDER: readonly GadgetId[] = [GadgetId.LaunchPad, GadgetId.Grapple, GadgetId.Dash, GadgetId.Jetpack, GadgetId.Wingsuit];
+const TICK_ORDER: readonly GadgetId[] = [GadgetId.LaunchPad, GadgetId.Shockwave, GadgetId.Grapple, GadgetId.Dash, GadgetId.Jetpack, GadgetId.Wingsuit];
 

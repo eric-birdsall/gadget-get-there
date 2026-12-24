@@ -8,6 +8,7 @@ export enum GadgetId {
   Dash = 'dash',
   Wingsuit = 'wingsuit',
   LaunchPad = 'launch-pad',
+  Shockwave = 'shockwave',
 }
 
 export enum GadgetEvent {
@@ -17,6 +18,11 @@ export enum GadgetEvent {
   PadPlaced = 'pad-placed',
   PadInvalid = 'pad-invalid',
   PadLaunched = 'pad-launched',
+  ShockThrown = 'shock-thrown',
+  /** Went off and threw the player. */
+  ShockLaunched = 'shock-launched',
+  /** Went off (or was lost) without reaching the player: costs nothing. */
+  ShockMissed = 'shock-missed',
   JetpackOn = 'jetpack-on',
   JetpackOff = 'jetpack-off',
   Dashed = 'dashed',

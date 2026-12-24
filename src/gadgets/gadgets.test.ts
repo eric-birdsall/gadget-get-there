@@ -1,7 +1,7 @@
 import { SurfaceKind } from '../sim/collision';
 import { Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
-import { DASH_CONFIG, DT, GRAPPLE_CONFIG, JETPACK_CONFIG, LAUNCH_PAD_CONFIG, USAGE_CONFIG, WINGSUIT_CONFIG } from '../config';
+import { DASH_CONFIG, DT, GRAPPLE_CONFIG, JETPACK_CONFIG, LAUNCH_PAD_CONFIG, SHOCKWAVE_CONFIG, USAGE_CONFIG, WINGSUIT_CONFIG } from '../config';
 import { overhead, slab } from '../course/build';
 import type { CourseDefinition } from '../course/types';
 import { crossing } from '../course/crossing';
@@ -9,6 +9,7 @@ import { AttemptState, RunSession, type SessionInput, idleInput } from '../game/
 import { GrappleGadget, assistedGrappleTarget, handPosition } from './grapple';
 import { LaunchPadGadget } from './launchPad';
 import { JetpackGadget } from './jetpack';
+import { shockPreview } from './shockwave';
 import { WingsuitGadget } from './wingsuit';
 import { GadgetEvent, GadgetId } from './types';
 
@@ -278,6 +279,90 @@ describe('launch pad', () => {
     s.restart();
     expect((s.gadgets[0] as LaunchPadGadget).pad).toBeNull();
     expect(s.state).toBe(AttemptState.Ready);
+  });
+});
+
+describe('shockwave grenade', () => {
+  const floor = slab(0, 0, 0, 200, 200);
+  const make = (pieces = [floor], limited = true) => {
+    const s = new RunSession(course(pieces), { loadout: [GadgetId.Shockwave], unlimited: !limited });
+    run(s, idleInput(), 0.1);
+    return s;
+  };
+  /** Throws at `at`, then carries on with `input` until the blast; returns its events. */
+  const blast = (s: RunSession, at: Vector3, over: Partial<SessionInput> = {}): string[] => {
+    const ev: string[] = [...s.step(aimAt(s, at, { ...press(), ...over }))];
+    for (let i = 0; i < 300 && !ev.some((e) => e === GadgetEvent.ShockLaunched || e === GadgetEvent.ShockMissed); i++) ev.push(...s.step({ ...idleInput(), ...over, use: [], usePressed: [] }));
+    return ev;
+  };
+
+  it('underfoot sends you up; to one side, away from it', () => {
+    const up = make();
+    expect(blast(up, new Vector3(0, 0, 0))).toContain(GadgetEvent.ShockLaunched);
+    expect(up.player.vel.y).toBeGreaterThan(17);
+    expect(Math.hypot(up.player.vel.x, up.player.vel.z)).toBeLessThan(1);
+    const side = make();
+    blast(side, new Vector3(-2, 0, 0));
+    expect(side.player.vel.x).toBeGreaterThan(8);
+    expect(side.player.vel.y).toBeGreaterThanOrEqual(SHOCKWAVE_CONFIG.minLift - 0.5);
+  });
+
+  it('thrown just ahead at a run, it goes off behind you and sends you on, up to its top speed', () => {
+    const s = make();
+    run(s, { ...idleInput(), forward: 1 }, 0.5);
+    const before = -s.player.vel.z;
+    blast(s, s.player.pos.clone().add(new Vector3(0, 0, -3)), { forward: 1 });
+    expect(-s.player.vel.z).toBeGreaterThan(before + 5);
+    expect(-s.player.vel.z).toBeLessThanOrEqual(SHOCKWAVE_CONFIG.maxHorizontal + 0.01);
+  });
+
+  it('works off a wall, and saves a fall', () => {
+    const wall = { center: [0, 5, 2.5] as Point, size: [20, 30, 1] as Point };
+    const s = make([floor, wall]);
+    s.player.pos.set(0, 8, 0);
+    s.player.vel.set(0, -20, 0);
+    s.player.grounded = false;
+    expect(blast(s, new Vector3(0, 1, 2))).toContain(GadgetEvent.ShockLaunched);
+    expect(s.player.vel.z).toBeLessThan(-5);
+    expect(s.player.vel.y).toBeGreaterThan(5);
+  });
+
+  it('one that misses you is free; one that catches you is spent; one out at a time', () => {
+    const s = make();
+    expect(blast(s, new Vector3(0, 0, -20))).toContain(GadgetEvent.ShockMissed);
+    expect(s.gadgets[0].used).toBe(0);
+    s.step(aimAt(s, new Vector3(0, 0, 0), press()));
+    expect(s.step(aimAt(s, new Vector3(0, 0, 0), press()))).not.toContain(GadgetEvent.ShockThrown);
+    run(s, idleInput(), 1);
+    expect(s.gadgets[0].usageLabel).toBe('x0');
+    expect(s.step(aimAt(s, new Vector3(0, 0, 0), press()))).not.toContain(GadgetEvent.ShockThrown);
+    s.restart();
+    expect(s.gadgets[0].usageLabel).toBe('x1');
+  });
+
+  it('the preview shows the launch you get by carrying on', () => {
+    const s = make();
+    run(s, { ...idleInput(), forward: 1 }, 0.5);
+    const at = s.player.pos.clone().add(new Vector3(0.5, 0, -4));
+    const aim = aimAt(s, at);
+    const shown = shockPreview(s.boxes, aim.aimOrigin, aim.aimDir, s.player)!.launch!.clone();
+    blast(s, at, { forward: 1 });
+    expect(s.player.vel.distanceTo(shown)).toBeLessThan(1.5);
+    const still = make();
+    const far = aimAt(still, new Vector3(0, 0, -20));
+    expect(shockPreview(still.boxes, far.aimOrigin, far.aimDir, still.player)!.launch).toBeNull();
+  });
+
+  it('a blast while hooked cuts the rope', () => {
+    const low = new Vector3(0, 6, -30);
+    const s = new RunSession(course([floor], [low.toArray() as Point]), { loadout: [GadgetId.Grapple, GadgetId.Shockwave] });
+    run(s, idleInput(), 0.1);
+    s.step(aimAt(s, new Vector3(0, 0, 0), press(1)));
+    run(s, idleInput(), 0.2);
+    s.step(aimAt(s, low, press(0)));
+    const ev = run(s, aimAt(s, low, hold(0)), 0.2);
+    expect(ev).toContain(GadgetEvent.ShockLaunched);
+    expect(ev).toContain(GadgetEvent.GrappleReleased);
   });
 });
 

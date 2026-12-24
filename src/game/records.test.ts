@@ -85,12 +85,12 @@ describe('personal bests', () => {
     localStorage.setItem('gadget-get-there.records', '{not json');
     expect(new RecordStore().best('c')).toBeNull();
     // Runs from before kits and gates aren't comparable: dropped.
-    localStorage.setItem('gadget-get-there.records', JSON.stringify({ version: 3, levels: { c: { seconds: 31, date: 1, ghost: null } } }));
+    localStorage.setItem('gadget-get-there.records', JSON.stringify({ version: 4, levels: { c: { seconds: 31, date: 1, ghost: null } } }));
     expect(new RecordStore().best('c')).toBeNull();
     // A good time with a broken ghost keeps the time, drops the ghost.
     localStorage.setItem(
       'gadget-get-there.records',
-      JSON.stringify({ version: 4, levels: { c: { seconds: 31, date: 1, ghost: { version: 1, samples: [1, 2] } } } }),
+      JSON.stringify({ version: 5, levels: { c: { seconds: 31, date: 1, ghost: { version: 1, samples: [1, 2] } } } }),
     );
     const b = new RecordStore().best('c');
     expect(b?.seconds).toBe(31);
@@ -100,7 +100,7 @@ describe('personal bests', () => {
   it('keep their gate times; bests from before splits have none', () => {
     new RecordStore().submit('c', run(30));
     expect(new RecordStore().best('c')?.splits).toEqual([15]);
-    localStorage.setItem('gadget-get-there.records', JSON.stringify({ version: 4, levels: { c: { seconds: 31, date: 1, ghost: null } } }));
+    localStorage.setItem('gadget-get-there.records', JSON.stringify({ version: 5, levels: { c: { seconds: 31, date: 1, ghost: null } } }));
     expect(new RecordStore().best('c')).toMatchObject({ seconds: 31, splits: [] });
   });
 

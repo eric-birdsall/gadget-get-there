@@ -25,6 +25,7 @@ import { PieceKit } from './pieces';
 import { THEMES, type Theme } from './theme';
 import { BlobShadow, PlayerModel, type PlayerPose } from './playerModel';
 import { KillBoundary } from './killBoundary';
+import { type ShockFrame, ShockView } from './shockView';
 import { SPACE_COLOR, SpaceBackdrop } from './space';
 import { killPlaneY } from '../game/session';
 import { GateFrames, GhostView, GrappleMarker, MARKER_COLORS, PadViews, RopeView, finishGate } from './worldViews';
@@ -58,6 +59,8 @@ export interface RenderFrame {
   pad: Pad | null;
   padEquipped: boolean;
   padPreview: { pos: Vector3; normal: Vector3 } | null;
+  /** The shockwave grenade, on levels that have it. */
+  shock: ShockFrame | null;
   gatesPassed: number;
   ghost: GhostPose | null;
   ghostOf: 'best' | 'dev';
@@ -95,6 +98,7 @@ export class Renderer {
   private readonly grappleMarker = new GrappleMarker();
   private readonly rope = new RopeView(MARKER_COLORS.rope);
   private readonly pads = new PadViews();
+  private readonly shock = new ShockView();
   private readonly ghost = new GhostView();
   private readonly killBoundary = new KillBoundary();
   /** Everything solid, buildings included: the camera and the player's shadow stop at these. */
@@ -136,7 +140,7 @@ export class Renderer {
     this.city.visible = false;
     this.setCourse(boxes, course, false);
     this.scene.add(this.grappleMarker.group, this.killBoundary.mesh);
-    this.scene.add(this.player.root, this.shadow.mesh, this.rope.mesh, this.pads.group, this.ghost.group);
+    this.scene.add(this.player.root, this.shadow.mesh, this.rope.mesh, this.pads.group, this.shock.group, this.ghost.group);
 
     window.addEventListener('resize', () => this.resize());
     this.resize();
@@ -260,6 +264,7 @@ export class Renderer {
     if (!f.grappleRope || !this.player.ropeHand(this.hand)) this.hand.set(pose.feet.x, pose.feet.y + GRAPPLE_CONFIG.handHeight, pose.feet.z);
     this.rope.set(f.grappleRope ? this.hand : null, f.grappleRope);
     this.pads.update(dt, f.pad, f.padPreview, !!f.padPreview, f.padEquipped);
+    this.shock.update(f.shock);
     this.flags.setReached(f.gatesPassed);
     this.ghost.model.setGhostTint(f.ghostOf);
     this.ghost.update(dt, f.ghost, GRAPPLE_CONFIG.handHeight);

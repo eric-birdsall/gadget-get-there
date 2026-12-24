@@ -16,28 +16,28 @@ function board(z: number, top: number) {
 
 /**
  * "Crosstown": the first routing level. Forward is -Z. A spine of rooftops with a gap or a climb
- * between each, and a longer way round every one on foot. The kit is 2 zips, 1 dash and 1 pad, and
+ * between each, and a longer way round every one on foot. The kit is 2 zips, 1 dash and 1 shockwave, and
  * there's more to spend it on than that:
  *
- * 1. The climb: 6.5 m up. Ramp round the right; or zip or pad (then mantle) straight up.
- * 2. The gap: 26 m. Round the left; or zip or pad.          Gate 1 is on the far side.
- * 3. The hop: 19 m. Round the right; or dash, zip or pad. Too far for a slide-burst jump.
+ * 1. The climb: 6.5 m up. Ramp round the right; or zip or shockwave (then mantle) straight up.
+ * 2. The gap: 26 m. Round the left; or zip or shockwave.        Gate 1 is on the far side.
+ * 3. The hop: 19 m. Round the right; or dash, zip or shockwave. Too far for a slide-burst jump.
  * 4. The canyon: 75 m, landing 17 m lower. A long way round the left; it takes a zip and one other
  *    charge to cross. Any narrower and one zip at the far roof's edge does it alone.
  *                                                             Gate 2 is on the far side.
- * 5. The drop: 28 m out and 11.5 m down. A ramp down the right; or dash, zip or pad.
+ * 5. The drop: 28 m out and 11.5 m down. A ramp down the right; or dash, zip or shockwave.
  */
 export const crosstown: CourseDefinition = {
   id: 'crosstown',
   name: 'Crosstown',
   environmentTheme: 'day',
   start: { pos: [0, 20, 8], yaw: 0 },
-  // Only until there's a developer run (developer.ts): the bot does 18.5-20 s on its best routes, 34 s on foot.
+  // Only until there's a developer run (developer.ts): the bot does about 20 s on its best routes, 34 s on foot.
   medalThresholds: { goldSeconds: 22, silverSeconds: 26, bronzeSeconds: 34 },
   kit: [
     { gadget: GadgetId.Grapple, charges: 2 },
     { gadget: GadgetId.Dash, charges: 1 },
-    { gadget: GadgetId.LaunchPad, charges: 1 },
+    { gadget: GadgetId.Shockwave, charges: 1 },
   ],
   referenceTargetDurationSeconds: 28,
 

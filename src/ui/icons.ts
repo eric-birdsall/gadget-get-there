@@ -39,6 +39,13 @@ export const GADGET_ICONS: Record<GadgetId, string> = {
       '<path d="M12 14.5l-2.5 5.5M12 14.5l2.5 5.5"/>' +
       '<path d="M3 18h3M18 18h3M5 21h2.5M16.5 21H19" opacity="0.6"/>',
   ),
+  // A round grenade with a glowing core, throwing off shock rings.
+  [GadgetId.Shockwave]: svg(
+    '<circle cx="12" cy="13" r="4.2"/><circle cx="12" cy="13" r="1.5" fill="currentColor" stroke="none"/>' +
+      '<path d="M10.6 8.8V7h2.8v1.8M13.4 7.4l2 1"/>' +
+      '<path d="M5.6 8.6a7.8 7.8 0 0 0 0 8.8M18.4 8.6a7.8 7.8 0 0 1 0 8.8" opacity="0.75"/>' +
+      '<path d="M2.8 6.6a11.3 11.3 0 0 0 0 12.8M21.2 6.6a11.3 11.3 0 0 1 0 12.8" opacity="0.45"/>',
+  ),
   // A hexagonal launch plate with an energy ring and stacked thrust chevrons.
   [GadgetId.LaunchPad]: svg(
     '<path d="M4 18.5l3-2.5h10l3 2.5-3 2.5H7z"/>' +

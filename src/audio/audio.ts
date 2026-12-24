@@ -1,6 +1,12 @@
-import musicUrl from './music/gravity-let-go.mp3';
+import gravityUrl from './music/gravity-let-go.mp3';
+import indigoUrl from './music/indigo-rooftops.mp3';
+import midnightUrl from './music/midnight-ascent.mp3';
+import gambitUrl from './music/the-rooftop-gambit.mp3';
+import lineUrl from './music/the-rooftop-line.mp3';
+import swingUrl from './music/the-rooftop-swing.mp3';
+import { shuffler } from './shuffle';
 
-// Sound effects are synthesized with Web Audio; the music is a track (music/gravity-let-go.mp3).
+// Sound effects are synthesized with Web Audio; the music is tracks (music/).
 // Nothing plays until start() is called from a click, as browsers require.
 
 export enum Sfx {
@@ -13,6 +19,8 @@ export enum Sfx {
   PadThrow = 'pad-throw',
   PadInvalid = 'pad-invalid',
   PadLaunch = 'pad-launch',
+  ShockThrow = 'shock-throw',
+  ShockBlast = 'shock-blast',
   Checkpoint = 'checkpoint',
   Finish = 'finish',
   PersonalBest = 'personal-best',
@@ -31,18 +39,31 @@ export enum Sfx {
 const midi = (n: number) => 440 * 2 ** ((n - 69) / 12);
 
 /**
- * "Gravity Let Go": its build-up plays once, then the groove repeats without a gap. The file is
- * made to be seamless between these two points (see music/make_loop.sh, which prints them), s.
+ * The music, played in a shuffled order. Each runs from `start` (its first beat) to `end`
+ * (the beat after its last), where the next comes in on the beat while this one rings out, s.
  */
-const MUSIC = {
-  loopStart: 16.585,
-  loopEnd: 16.585 + (112 * 4 * 60) / 172,
-  /** Loudness at full volume: the track is mastered loud, and has to sit under the effects. */
-  gain: 0.3,
-};
+const TRACKS = [
+  { url: gravityUrl, start: 0, end: 167.864 },
+  { url: indigoUrl, start: 0.236, end: 173.34 },
+  { url: midnightUrl, start: 0.07, end: 179.36 },
+  { url: gambitUrl, start: 0.045, end: 176.55 },
+  { url: lineUrl, start: 0.745, end: 180.05 },
+  { url: swingUrl, start: 0.07, end: 179.37 },
+];
+/** Loudness at full volume: the tracks are mastered loud, and have to sit under the effects. */
+const MUSIC_GAIN = 0.3;
+/** The next track is fetched this long before it's due (and a failed one tried again after as long), s. */
+const TRACK_LEAD = 25;
 
 /** After pausing, the sound fades out and then the clock stops, so the music carries on where it was, ms. */
 const PAUSE_FADE_MS = 500;
+
+/** A track's file, or null if it couldn't be fetched. */
+function fetchTrack(i: number): Promise<ArrayBuffer | null> {
+  return fetch(TRACKS[i].url)
+    .then((res) => (res.ok ? res.arrayBuffer() : null))
+    .catch(() => null);
+}
 
 export class GameAudio {
   private ctx: AudioContext | null = null;
@@ -55,10 +76,14 @@ export class GameAudio {
   private musicVolume = 0.5;
   private paused = false;
   private suspendTimer = 0;
-  /** The track, fetched as the page loads so it's ready by the first Play; null if that failed. */
-  private readonly musicFile: Promise<ArrayBuffer | null> = fetch(musicUrl)
-    .then((res) => (res.ok ? res.arrayBuffer() : null))
-    .catch(() => null);
+  private readonly nextTrack = shuffler(TRACKS.length);
+  /** Which track comes next. */
+  private track = this.nextTrack();
+  /** The first track, fetched as the page loads so it's ready by the first Play. */
+  private nextFile: Promise<ArrayBuffer | null> | null = fetchTrack(this.track);
+  /** When (audio clock) the next track is due, and when to start getting it ready. */
+  private nextDue = 0;
+  private nextLoadAt = 0;
 
   /** Creates the audio graph; call from a user gesture. Safe to call again. */
   start(): void {
@@ -83,23 +108,30 @@ export class GameAudio {
     for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
     this.wind = this.loopNoise('bandpass', 600);
     this.jet = this.loopNoise('lowpass', 420);
-    void this.startMusic(ctx);
   }
 
-  /** Starts the track once it's ready. It plays on through retries; without it, the game just has no music. */
-  private async startMusic(ctx: AudioContext): Promise<void> {
+  /**
+   * Gets the next track ready and sets it to start when the current one ends. The music plays on
+   * through retries; if a track can't be had, there's quiet until another is tried.
+   */
+  private async queueTrack(ctx: AudioContext): Promise<void> {
+    const track = TRACKS[this.track];
+    const file = this.nextFile ?? fetchTrack(this.track);
+    this.nextFile = null;
+    this.track = this.nextTrack();
+    this.nextLoadAt = Infinity;
     try {
-      const file = await this.musicFile;
-      if (!file) return;
+      const data = await file;
+      if (!data) throw new Error('not loaded');
       const src = ctx.createBufferSource();
-      src.buffer = await ctx.decodeAudioData(file);
-      src.loop = true;
-      src.loopStart = MUSIC.loopStart;
-      src.loopEnd = MUSIC.loopEnd;
+      src.buffer = await ctx.decodeAudioData(data);
       src.connect(this.musicBus);
-      src.start();
+      const at = Math.max(this.nextDue, ctx.currentTime + 0.05);
+      src.start(at, track.start);
+      this.nextDue = at + track.end - track.start;
+      this.nextLoadAt = this.nextDue - TRACK_LEAD;
     } catch {
-      // Couldn't be decoded here: play on without music.
+      this.nextLoadAt = ctx.currentTime + TRACK_LEAD;
     }
   }
 
@@ -114,7 +146,7 @@ export class GameAudio {
     this.paused = paused;
     if (!this.ctx) return;
     const t = this.ctx.currentTime;
-    this.musicBus.gain.setTargetAtTime(paused ? 0 : this.musicVolume * MUSIC.gain, t, 0.1);
+    this.musicBus.gain.setTargetAtTime(paused ? 0 : this.musicVolume * MUSIC_GAIN, t, 0.1);
     clearTimeout(this.suspendTimer);
     if (paused) this.suspendTimer = window.setTimeout(() => void this.ctx?.suspend(), PAUSE_FADE_MS);
     else void this.ctx.resume();
@@ -128,7 +160,7 @@ export class GameAudio {
     if (!this.ctx) return;
     const t = this.ctx.currentTime;
     this.sfxBus.gain.setTargetAtTime(this.sfxVolume, t, 0.02);
-    this.musicBus.gain.setTargetAtTime(this.paused ? 0 : this.musicVolume * MUSIC.gain, t, 0.02);
+    this.musicBus.gain.setTargetAtTime(this.paused ? 0 : this.musicVolume * MUSIC_GAIN, t, 0.02);
   }
 
   private loopNoise(type: BiquadFilterType, freq: number): { gain: GainNode; filter: BiquadFilterNode } {
@@ -147,12 +179,13 @@ export class GameAudio {
   }
 
   /**
-   * Per frame: wind rises with speed; the jetpack roars while it burns.
+   * Per frame: wind rises with speed; the jetpack roars while it burns. Also keeps the music going.
    */
   update(speed: number, jetpack: boolean): void {
     const ctx = this.ctx;
     if (!ctx || this.paused) return;
     const t = ctx.currentTime;
+    if (t >= this.nextLoadAt) void this.queueTrack(ctx);
     const w = Math.min(1, Math.max(0, (speed - 8) / 30));
     this.wind.gain.gain.setTargetAtTime(w * w * 0.35, t, 0.15);
     this.wind.filter.frequency.setTargetAtTime(400 + w * 1400, t, 0.15);
@@ -234,6 +267,16 @@ export class GameAudio {
       case Sfx.PadLaunch:
         this.tone(160, t, 0.35, 'sine', 0.3, undefined, 0.003, 0.2, 720);
         this.burst(t, 0.3, 'bandpass', 600, 0.15, undefined, 3000);
+        break;
+      case Sfx.ShockThrow:
+        this.burst(t, 0.12, 'bandpass', 1400, 0.14, undefined, 2600);
+        this.tone(740, t + 0.05, 0.07, 'sine', 0.07);
+        break;
+      case Sfx.ShockBlast:
+        // A deep thump, a rush of air, and a falling zap. Quieter (intensity) when it misses you.
+        this.tone(150, t, 0.45, 'sine', 0.45 * intensity, undefined, 0.002, 0.35, 38);
+        this.burst(t, 0.4, 'lowpass', 2600, 0.35 * intensity, undefined, 220);
+        this.tone(980, t, 0.22, 'sawtooth', 0.05 * intensity, undefined, 0.002, 0.16, 180);
         break;
       case Sfx.Checkpoint:
         this.tone(midi(76), t, 0.15, 'triangle', 0.12);

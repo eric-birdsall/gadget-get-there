@@ -6,6 +6,7 @@ import { developerRun, medalThresholds } from './course/developer';
 import type { CourseDefinition } from './course/types';
 import { GrappleGadget, type GrappleTarget, assistedGrappleTarget, findGrappleTarget, handPosition } from './gadgets/grapple';
 import { LaunchPadGadget, padPlacement } from './gadgets/launchPad';
+import { ShockwaveGadget, shockPreview } from './gadgets/shockwave';
 import { DashGadget } from './gadgets/dash';
 import { JetpackGadget } from './gadgets/jetpack';
 import { WingsuitGadget } from './gadgets/wingsuit';
@@ -305,6 +306,17 @@ function handle(events: AnyEvent[]): void {
       case GadgetEvent.Dashed:
         audio.play(Sfx.Dash);
         break;
+      case GadgetEvent.ShockThrown:
+        audio.play(Sfx.ShockThrow);
+        break;
+      case GadgetEvent.ShockLaunched:
+        audio.play(Sfx.ShockBlast);
+        renderer.view.kick(12);
+        break;
+      case GadgetEvent.ShockMissed:
+        audio.play(Sfx.ShockBlast, 0.4);
+        hud.showToast('Too far from the blast · charge kept', 1);
+        break;
       case GadgetEvent.PadPlaced:
         audio.play(Sfx.PadThrow);
         break;
@@ -574,6 +586,7 @@ function frame(now: number): void {
   const live = session.state !== AttemptState.Finished;
   const grapple = session.find(GrappleGadget);
   const pads = session.find(LaunchPadGadget);
+  const shock = session.find(ShockwaveGadget);
   const jetpack = session.find(JetpackGadget);
   const dash = session.find(DashGadget);
   // Aim previews for every gadget that can still be used.
@@ -603,6 +616,12 @@ function frame(now: number): void {
     pad: pads?.pad ?? null,
     padEquipped: canThrow,
     padPreview,
+    shock: shock && {
+      grenade: shock.grenade,
+      blast: shock.blast,
+      sinceBlast: shock.sinceBlast,
+      preview: live && !shock.grenade && shock.remaining > 0 ? shockPreview(session.boxes, aimOrigin, aimDir, p) : null,
+    },
     gatesPassed: session.gate,
     // No clock to race against in practice.
     ghost: ghost && !session.practice ? ghost.poseAt(session.elapsed, ghostPose) : null,

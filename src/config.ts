@@ -266,10 +266,35 @@ export const LAUNCH_PAD_CONFIG = {
   throwCooldown: 0.25,
 };
 
+export const SHOCKWAVE_CONFIG = {
+  /** How fast it's thrown, m/s, and how much its path drops, m/s². */
+  throwSpeed: 45,
+  gravity: 12,
+  /** Throws aim at whatever is under the crosshair within this far, m. */
+  aimRange: 60,
+  /** One that has hit nothing by now is gone, s. */
+  maxFlight: 2,
+  /** From landing to going off, s: long enough to run past it. */
+  fuse: 0.3,
+  /** The blast reaches this far from its centre to yours, m. */
+  radius: 5.5,
+  /** It pushes as if from this far behind the surface it's stuck to, so blasts near your feet send you more up than along, m. */
+  depth: 0.5,
+  /** Speed it gives you, straight away from it, m/s. The same anywhere in reach. */
+  power: 19,
+  /** It can't take you past this horizontal speed (one you already had is kept), so blasts don't stack into huge skips, m/s. */
+  maxHorizontal: 24,
+  /** The least upward speed it gives, m/s. */
+  minLift: 10,
+  /** The grenade's own radius, m. */
+  size: 0.16,
+};
+
 /** Each gadget's charges when no level kit sets them (tests and training). In play, the level's kit decides. */
 export const USAGE_CONFIG = {
   grappleSwings: 2,
   padLaunches: 1,
+  shockwaves: 1,
   /** Seconds of jetpack thrust. */
   jetpackSeconds: 3,
   dashes: 3,

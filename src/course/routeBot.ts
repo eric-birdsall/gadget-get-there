@@ -21,7 +21,7 @@ export interface Waypoint {
   kick?: boolean;
   /** On becoming the target: hook this point and hold until `releaseZ` is passed (or, climbing, `releaseY`). */
   grapple?: { at: [number, number, number]; releaseZ: number; releaseY?: number };
-  /** On becoming the target: throw a pad at this point. */
+  /** On becoming the target: throw a pad or a grenade at this point. */
   pad?: [number, number, number];
   /** From here on, press and hold this gadget's slot key (slot 1's until a route says otherwise). */
   select?: GadgetId;

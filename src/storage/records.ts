@@ -6,9 +6,10 @@ import { readJson, writeJson } from './settings';
 const RECORDS_KEY = 'gadget-get-there.records';
 /**
  * Up to v2, runs had other movement, chosen gadgets and optional checkpoints: not comparable, so they're dropped.
- * v3 bests were on Crosstown's shorter canyon: dropped too. Raise this whenever a level's layout changes.
+ * v3 bests were on Crosstown's shorter canyon: dropped too. v4's had the launch pad, not the grenade.
+ * Raise this whenever a level's layout or kit changes.
  */
-const RECORDS_VERSION = 4;
+const RECORDS_VERSION = 5;
 
 export interface PersonalBest {
   seconds: number;

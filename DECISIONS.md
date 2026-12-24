@@ -428,13 +428,21 @@ Replaces picking gadgets, fixed budgets and the checkpoint setting.
 - Only the ones for the device being played with show: Mouse and Look keys, or Right stick. The controller has its own speed now; it starts from the keyboard's, which it used to share.
 - They go slower than before (mouse from 0.1×, keys and stick from 0.2×). Defaults are still 1× until playtesting picks better ones.
 
-## Music track (built; replaces the procedural loop)
-- "Gravity Let Go": the original is `music/gravity_let_go.mp3` (not shipped); `music/make_loop.sh` makes the game's version in `src/audio/music/`.
-- The 11 s build-up plays once per visit, then 112 bars (172 BPM, 2:36) repeat with no gap; the track's ring-out is mixed under the restart.
+## Music (built; replaces the procedural loop)
+- Six tracks in `src/audio/music/`: Gravity Let Go, Indigo Rooftops, Midnight Ascent, The Rooftop Gambit, The Rooftop Line and The Rooftop Swing. They're shuffled: all six play before any repeats. To add one, put it there and give its first and last beats in `audio.ts`.
+- Each comes in on the beat the last one ends, over its ring-out.
 - It plays on through retries and falls, and holds its place while paused. The Music slider sets its volume.
-- It's fetched as the page loads (about 4 MB). If it can't load, the game plays on without music.
+- Each file is about 4 MB: the first is fetched as the page loads, each other one shortly before it's due. If one can't load, the game plays on without it.
 
 ## Practice (built)
 - Practice, on the pause menu, opens the level from above. Click any surface to start there; drag from it to choose the way you face (otherwise, along the course). The controller picks a surface and starts at its middle.
 - Restart (R, or the menu) and falls both go back to that spot, facing the same way, with every charge. Falls don't use the gates: the point is to repeat one bit.
 - Nothing is timed: no clock, splits, ghost, finish or records. "Back to timed runs" leaves it, and so does changing level. The spot isn't saved between visits.
+
+## Shockwave grenade (built; replaces the launch pad)
+- Same place in the kit (1 on Crosstown). The launch pad is benched with its code and tests kept, like the jetpack and wingsuit.
+- Throw it at any surface, walls included. It sticks, and 0.3 s later pushes you directly away from it: 19 m/s anywhere within 5.5 m, on top of your speed. Underfoot is up, behind you is on, ahead of you is back.
+- The fuse is the difference from Fortnite's, which goes off on landing: at 13 m/s that puts the blast in front of you. With it, you throw just ahead and run past.
+- An arrow shows the launch you'd get by carrying on as you are. A blast that misses you is free, like a missed zip.
+- It can't take you past 24 m/s sideways. Uncapped, it and the dash crossed the canyon and the drop in one flight, which made every other route pointless. With the cap, crossing takes a zip plus either.
+- Bests were set with the pad, so they're dropped (records v5).

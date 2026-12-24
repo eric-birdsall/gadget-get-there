@@ -1,8 +1,9 @@
-import { DASH_CONFIG, GRAPPLE_CONFIG, JETPACK_CONFIG, LAUNCH_PAD_CONFIG, WINGSUIT_CONFIG } from '../config';
+import { DASH_CONFIG, GRAPPLE_CONFIG, JETPACK_CONFIG, LAUNCH_PAD_CONFIG, SHOCKWAVE_CONFIG, WINGSUIT_CONFIG } from '../config';
 import { GrappleGadget } from './grapple';
 import { LaunchPadGadget } from './launchPad';
 import { DashGadget } from './dash';
 import { JetpackGadget } from './jetpack';
+import { ShockwaveGadget } from './shockwave';
 import { WingsuitGadget } from './wingsuit';
 import { type GadgetDefinition, GadgetId, type KitItem } from './types';
 
@@ -39,6 +40,18 @@ export const GADGETS: readonly GadgetDefinition[] = [
       ['Launch', `${LAUNCH_PAD_CONFIG.launchHorizontal} m/s forward, ${LAUNCH_PAD_CONFIG.launchVertical} m/s up`],
     ],
     create: () => new LaunchPadGadget(),
+  },
+  {
+    id: GadgetId.Shockwave,
+    displayName: 'Shockwave Grenade',
+    unit: 'uses',
+    summary: 'Throw it at any surface. A moment after it lands it blasts you directly away from it: underfoot sends you up, behind you sends you forward. The arrow shows where you would go. A blast that misses you is free.',
+    stats: [
+      ['Blast', `${SHOCKWAVE_CONFIG.power} m/s, on top of your speed`],
+      ['Reach', `${SHOCKWAVE_CONFIG.radius} m`],
+      ['Fuse', `${SHOCKWAVE_CONFIG.fuse} s after landing`],
+    ],
+    create: () => new ShockwaveGadget(),
   },
   {
     id: GadgetId.Dash,
