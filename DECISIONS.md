@@ -322,7 +322,7 @@ Replaces the gadget in hand, switching (scroll, F, 1–5 mid-run) and auto-switc
 - Settings → Graphics → World: City at night (the default) or Space. Same courses and physics; only the look changes. Built on the city-reskin branch and merged into main; the notes below follow it as it grew.
 - **Sky:** near black overhead, violet, a magenta-orange dusk glow at the horizon, faint stars. Purple haze.
 - **Skyline:** ~500 towers around and below the course (kept 24 m clear of it), muted so it sits back: about 1 in 7 windows lit, dim and desaturated, dark windows close to the wall colour, and fewer, dimmer neon crowns. Glowing orange streets in a 46 m grid 160 m down. The buildings under the course keep the livelier windows.
-- **Buildings under the course:** every flat platform and stepping stone gets a window-lit building down to the street. For looks only: no collision, so every tested route plays the same (you can't wall-run on them yet).
+- **Buildings under the course:** every flat platform and stepping stone gets a window-lit building down to the street. First for looks only; solid since "Solid buildings" below.
 - **Course pieces:** first neon (glowing cyan grid roofs, teal glass ramps, magenta-edged glass walls); now a real city, see "City: billboards, brick and concrete" below.
 ## Grapple aim assist with the controller (built)
 - Playing with the controller: with nothing to hook under the crosshair, the grapple takes the hook point nearest to it within 7°; with a wall or floor under it, a grapple beam within 4° still wins (beams are almost always what you meant). Searched in rings of directions round the crosshair; the innermost ring with a hit wins, beams counting as a little nearer.
@@ -353,7 +353,7 @@ Replaces the gadget in hand, switching (scroll, F, 1–5 mid-run) and auto-switc
 - **Aircraft lights:** red lights blinking together on the tallest skyline towers and on crane tops.
 - **Level picker:** previews and fly-throughs draw the current world (city: colours, light, haze, dusk sky, buildings, cranes and helipads); changing the world redraws them.
 
-### City runner (built)
+### City runner (built; replaced by "The courier" below)
 - In the city the player is a courier in a fitted navy tech suit with cyan and magenta trim, a close helmet with a glowing visor band, and a slim pack with twin nozzles; the astronaut stays for Space. Same pivots and run cycle, so every pose (run, tuck, slide, wall-run lean, mantle, glide) works on both; the jetpack flames and wingsuit attach to each body's own mounts. The ghost follows the world too. Changing the world swaps the body without a reload. Look only: the capsule is unchanged.
 
 ### City: billboards, brick and concrete (built)
@@ -389,10 +389,10 @@ Replaces picking gadgets, fixed budgets and the checkpoint setting.
 | The climb, 6.5 m up | ramp round the right | zip, or pad and mantle |
 | The gap, 26 m | round the left | zip or pad |
 | The hop, 19 m | round the right | dash, zip or pad |
-| The canyon, 55 m and 17 m down | a long way round the left | two charges together |
+| The canyon, 75 m (first 55) and 17 m down | a long way round the left | a zip and one other charge |
 | The drop, 28 m and 11.5 m down | ramp down the right | dash, zip or pad |
 
-- `crosstown.test.ts` runs a bot over all 122 ways of spending the kit: about 32 s on foot, each single charge saves roughly 2.2-3.7 s, and the best five routes land within about 0.9 s of each other (17.3-18.2 s). The bot is a guide to balance, not proof of it: people take corners and skips it never tries.
+- `crosstown.test.ts` runs a bot over every way of spending the kit (first version, before "Canyon widened" below): about 32 s on foot, each single charge saves roughly 2.2-3.7 s, and the best five routes land within about 0.9 s of each other (17.3-18.2 s). The bot is a guide to balance, not proof of it: people take corners and skips it never tries.
 - Medal times are placeholders until there's a developer run.
 
 ## Splits, medals and the developer ghost (built)
@@ -401,3 +401,24 @@ Replaces picking gadgets, fixed budgets and the checkpoint setting.
 - **Medals** come from it: gold 1.1x the developer's time, silver 1.3x, bronze 1.7x, rounded up to the half second. At a 19 s developer time that's 21 / 25 / 32.5, about the placeholders, with bronze near a clean run on foot. No medal times to set by hand.
 - **Developer ghost** (gold-tinted) unlocks with a gold on that level. The ghost key and Settings step through your best, developer and off; only one shows at a time, and splits compare with that one (with the ghost off, your best).
 - If a faster developer run is set later, the medal times tighten, so a gold can become a silver and lock the ghost again.
+
+## Solid buildings (built)
+- The building under each rooftop is solid (`src/course/buildings.ts`): the same boxes are drawn and collided with. Fall short of a gap and you hit the wall and slide down it, instead of dropping through. You can wall-run, wall-jump and zip on them like any wall.
+- Same physics in both worlds, so in Space they're drawn as plain dark pillars.
+- The kill boundary is still measured from the course pieces, not the buildings.
+- Skyline towers stay for looks only. Any within 110 m of the course now stop 3 m below the kill boundary, so a fall ends before you could pass through one. Not made solid: landing on a low roof would strand you.
+- Checked with the bot: the same 110 Crosstown routes run clean, none changed by more than 0.01 s.
+- Found on the way, and true before this too: one zip at the edge of the canyon's far roof crossed it alone. Closed below.
+
+## Canyon widened (built)
+- 55 m became 75 m; everything after it moved 20 m on, and the way round is longer to match. That's the narrowest (to about 2 m) that stops one zip even off a slide burst; a test tries it from a run and a burst, at many moments and aim points.
+- Crossing now takes a zip plus the dash or the pad. Pad + dash alone no longer reaches.
+- Bot times: 34 s on foot, best five 18.7-20.1 s. One of those five skips the canyon altogether, which none did before.
+- Placeholder medals moved to 22 / 26 / 34 s.
+- Best times and ghosts from the shorter canyon aren't comparable, so they're dropped (records v4).
+
+## The courier (built): the city's player
+- Replaces the navy runner, whose limbs were single rigid rods. Now a night courier: hi-vis orange shell with the hood up, goggles and a neck gaiter, charcoal joggers, pale trainers and a slim roll-top pack with the thruster nozzles. Orange because it stands out against the dark blue city; no visible face, so it's anybody.
+- Made in code (`src/render/courier.ts`), no model files: parts are lofted from cross-sections and skinned to a 17-bone skeleton. Feet follow targets solved with two-bone IK, so knees and ankles bend properly.
+- Own poses for sprint, leap, tuck, slide, crouch, mantle, wall run and glide. On a zip the right arm reaches along the rope, and the rope comes from the hand.
+- Look only: the capsule and physics are unchanged. The ghosts wear it too. Space keeps the astronaut.

@@ -64,12 +64,13 @@ src/
   game/ghost.ts        PB ghost recording (20 Hz) and interpolated playback
   game/medals.ts       medals, and medal times from the developer's
   course/crosstown.ts  "Crosstown", the first routing level
+  course/buildings.ts  the solid buildings under the rooftops
   course/crossing.ts   "The Crossing" (downhill)
   course/ascent.ts     "Ascent" (uphill: cliffs to climb)
   course/gauntlet.ts   "Gauntlet" (fast and flat: barriers, gaps, a wall corridor)
   course/courses.ts    the level list for the selector
   course/routeBot.ts   scripted player used by tests to prove every gadget can finish
-  render/              Three.js scene, capsule-bot, camera, anchors/rope/pads/ghost/gate
+  render/              Three.js scene, the courier (courier.ts), camera, anchors/rope/pads/ghost/gate
   audio/audio.ts       procedural Web Audio SFX and music loop
   input/input.ts       remappable keyboard + pointer-lock mouse (free-cursor fallback)
   ui/                  HUD, finish card, pause menu, tuning panel

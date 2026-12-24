@@ -11,6 +11,7 @@ import {
   EdgesGeometry,
   LineBasicMaterial,
   LineSegments,
+  type Material,
   SRGBColorSpace,
   Color,
   Group,
@@ -26,7 +27,9 @@ import {
   SphereGeometry,
   Vector3,
 } from 'three';
+import { GROUND_Y, rooftopBuildings } from '../course/buildings';
 import type { CourseDefinition } from '../course/types';
+import { killPlaneY } from '../game/session';
 import { type Box, SurfaceKind, raycast } from '../sim/collision';
 import { isBillboard } from './pieces';
 import { NOISE_GLSL, rng } from './space';
@@ -34,9 +37,6 @@ import { NOISE_GLSL, rng } from './space';
 // The city at night: the course is on rooftops high above a city. A dusk sky (deep blue overhead,
 // a magenta-orange glow low down), a skyline of towers with lit windows and neon crowns, glowing
 // streets far below in the haze, and a building under every rooftop of the course.
-
-/** Street level, far below every course's fall line, m. */
-const GROUND_Y = -160;
 
 /** A night sky: near black overhead, violet, then a warm dusk glow at the horizon; faint stars. */
 export function nightSky(): Mesh {
@@ -140,6 +140,13 @@ if (fn.y < 0.5) {
   return mat;
 }
 
+/**
+ * Skyline towers are for looks only, so any a fall could reach (this near the course, m) stop short
+ * of the kill boundary by this much: you never get to fall through one.
+ */
+const FALL_REACH = 110;
+const FALL_CLEARANCE = 3;
+
 const NEON = ['#ff4fd8', '#3fe6ff', '#ffb347', '#8a6bff'];
 
 /**
@@ -180,6 +187,7 @@ class Skyline {
       }
       return { dist, y };
     };
+    const fallLine = killPlaneY(boxes) - FALL_CLEARANCE;
     let n = 0;
     let crowns = 0;
     for (let tries = 0; n < count && tries < count * 8; tries++) {
@@ -194,7 +202,7 @@ class Skyline {
       // far off can one rise above them. Close in, only low ones (far below) are allowed at all.
       const { dist, y } = nearest(x, z, w, d);
       const maxTop = dist > 200 ? y + 45 : y - 14;
-      const top = Math.min(maxTop, -60 + Math.pow(random(), 1.4) * 140);
+      const top = Math.min(maxTop, dist < FALL_REACH ? fallLine : Infinity, -60 + Math.pow(random(), 1.4) * 140);
       if (dist < 45 && top > y - 35) continue;
       if (top < GROUND_Y + 20) continue;
       if (top > -25) this.tallTops.push(new Vector3(x, top + 0.8, z));
@@ -269,19 +277,12 @@ void main() {
   return mesh;
 }
 
-/**
- * A building under each rooftop of the course (flat platforms and stepping stones), down to the
- * street: for looks only, so the course plays exactly as before.
- */
-export function buildingsUnder(boxes: readonly Box[], facade: MeshStandardMaterial): Group {
+/** The buildings under the course (see course/buildings.ts), drawn exactly where they're solid. */
+export function buildingMeshes(pieces: readonly Box[], material: Material): Group {
   const g = new Group();
-  for (const b of boxes) {
-    if (b.kind !== SurfaceKind.Platform && b.kind !== SurfaceKind.Accent) continue;
-    // Flat, level slabs only (not ramps or tilted pieces).
-    if (Math.abs(b.rot.w) < 0.9999 || b.half.y > 6) continue;
-    const top = b.center.y - b.half.y;
-    const mesh = new Mesh(new BoxGeometry(b.half.x * 2 - 0.2, top - GROUND_Y, b.half.z * 2 - 0.2), facade);
-    mesh.position.set(b.center.x, (top + GROUND_Y) / 2, b.center.z);
+  for (const b of rooftopBuildings(pieces)) {
+    const mesh = new Mesh(new BoxGeometry(b.half.x * 2, b.half.y * 2, b.half.z * 2), material);
+    mesh.position.copy(b.center);
     mesh.receiveShadow = true;
     g.add(mesh);
   }
@@ -450,13 +451,13 @@ function helipads(course: CourseDefinition): Group {
 }
 
 /**
- * The city dressing for one course, all for looks only: a building under each rooftop, the
+ * The city dressing for one course: the solid building under each rooftop and, for looks only, the
  * grapple beams as tower cranes, helipads on the gate rooftops, lamps and poles for the billboards. Positions for blinking
  * aircraft lights (crane tops) are added to `aviation`.
  */
 export function cityCourseDressing(course: CourseDefinition, boxes: readonly Box[], facade: MeshStandardMaterial, aviation: Vector3[] = []): Group {
   const g = new Group();
-  g.add(buildingsUnder(boxes, facade), cranes(boxes, aviation), helipads(course), billboardRigging(boxes));
+  g.add(buildingMeshes(boxes, facade), cranes(boxes, aviation), helipads(course), billboardRigging(boxes));
   return g;
 }
 

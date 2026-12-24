@@ -22,8 +22,9 @@ function board(z: number, top: number) {
  * 1. The climb: 6.5 m up. Ramp round the right; or zip or pad (then mantle) straight up.
  * 2. The gap: 26 m. Round the left; or zip or pad.          Gate 1 is on the far side.
  * 3. The hop: 19 m. Round the right; or dash, zip or pad. Too far for a slide-burst jump.
- * 4. The canyon: 55 m, landing 17 m lower. A long way round the left; it takes two charges to
- *    cross (one falls short of it).                          Gate 2 is on the far side.
+ * 4. The canyon: 75 m, landing 17 m lower. A long way round the left; it takes a zip and one other
+ *    charge to cross. Any narrower and one zip at the far roof's edge does it alone.
+ *                                                             Gate 2 is on the far side.
  * 5. The drop: 28 m out and 11.5 m down. A ramp down the right; or dash, zip or pad.
  */
 export const crosstown: CourseDefinition = {
@@ -31,8 +32,8 @@ export const crosstown: CourseDefinition = {
   name: 'Crosstown',
   environmentTheme: 'day',
   start: { pos: [0, 20, 8], yaw: 0 },
-  // Only until there's a developer run (developer.ts): the bot does 17-19 s on its best routes, 32 s on foot.
-  medalThresholds: { goldSeconds: 21, silverSeconds: 25, bronzeSeconds: 32 },
+  // Only until there's a developer run (developer.ts): the bot does 18.5-20 s on its best routes, 34 s on foot.
+  medalThresholds: { goldSeconds: 22, silverSeconds: 26, bronzeSeconds: 34 },
   kit: [
     { gadget: GadgetId.Grapple, charges: 2 },
     { gadget: GadgetId.Dash, charges: 1 },
@@ -63,23 +64,23 @@ export const crosstown: CourseDefinition = {
 
     // 4. The canyon, and the long way round the left, with one gap to jump.
     slab(-22, 25.5, -118, 30, 6, A),
-    ramp([-38, 25.5, -115], [-38, 17.5, -143], 6),
-    ramp([-38, 17, -151], [-38, 8.5, -182], 6),
-    slab(-22, 8.5, -179, 30, 6, A),
-    slab(0, 8.5, -184, 14, 16),
+    ramp([-38, 25.5, -115], [-38, 17.5, -163], 6),
+    ramp([-38, 17, -171], [-38, 8.5, -202], 6),
+    slab(-22, 8.5, -199, 30, 6, A),
+    slab(0, 8.5, -204, 14, 16),
 
     // 5. The drop, and the ramp down the right.
-    slab(14.5, 8.5, -189, 15, 6, A),
-    ramp([22, 8.5, -192], [22, -3, -220], 6),
-    slab(14.5, -3, -223, 21, 6, A),
-    slab(0, -3, -232, 14, 24),
+    slab(14.5, 8.5, -209, 15, 6, A),
+    ramp([22, 8.5, -212], [22, -3, -240], 6),
+    slab(14.5, -3, -243, 21, 6, A),
+    slab(0, -3, -252, 14, 24),
   ],
 
   // Deep as well as wide, so however you come onto the island you go through.
   gates: [
     { center: [0, 31.5, -73], size: [40, 12, 14], respawn: { pos: [0, 25.5, -69], yaw: 0 } },
-    { center: [0, 14.5, -184], size: [40, 12, 14], respawn: { pos: [0, 8.5, -182], yaw: 0 } },
+    { center: [0, 14.5, -204], size: [40, 12, 14], respawn: { pos: [0, 8.5, -202], yaw: 0 } },
   ],
 
-  finish: { center: [0, -0.5, -239], size: [12, 5, 2] },
+  finish: { center: [0, -0.5, -259], size: [12, 5, 2] },
 };

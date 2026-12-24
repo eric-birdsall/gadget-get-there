@@ -14,12 +14,13 @@ import {
   WebGLRenderer,
 } from 'three';
 import { ABILITY_CONFIG, CAMERA_CONFIG, GRAPPLE_CONFIG } from '../config';
+import { rooftopBuildings } from '../course/buildings';
 import type { CourseDefinition } from '../course/types';
 import type { Pad } from '../gadgets/launchPad';
 import type { GhostPose } from '../game/ghost';
 import { type Box, raycast } from '../sim/collision';
 import { ThirdPersonCamera } from './camera';
-import { CityBackdrop, cityCourseDressing } from './city';
+import { CityBackdrop, buildingMeshes, cityCourseDressing } from './city';
 import { PieceKit } from './pieces';
 import { THEMES, type Theme } from './theme';
 import { BlobShadow, PlayerModel, type PlayerPose } from './playerModel';
@@ -96,6 +97,8 @@ export class Renderer {
   private readonly pads = new PadViews();
   private readonly ghost = new GhostView();
   private readonly killBoundary = new KillBoundary();
+  /** Everything solid, buildings included: the camera and the player's shadow stop at these. */
+  private solids: readonly Box[] = [];
 
   constructor(
     private boxes: readonly Box[],
@@ -153,6 +156,7 @@ export class Renderer {
     for (const m of this.courseMaterials) m.dispose();
     this.courseMaterials = [];
     this.boxes = boxes;
+    this.solids = [...boxes, ...rooftopBuildings(boxes)];
     this.course = course;
     this.courseGroup = new Group();
     this.buildCourse();
@@ -197,6 +201,11 @@ export class Renderer {
       const craneTops: Vector3[] = [];
       this.courseGroup.add(cityCourseDressing(this.course, this.boxes, this.city.facade, craneTops));
       this.city.setCraneTops(craneTops);
+    } else {
+      // The buildings are solid whatever the look, so in space they're plain dark pillars.
+      const pillar = new MeshStandardMaterial({ color: '#3a3f63', roughness: 0.8, metalness: 0.2 });
+      this.courseMaterials.push(pillar);
+      this.courseGroup.add(buildingMeshes(this.boxes, pillar));
     }
   }
 
@@ -232,22 +241,23 @@ export class Renderer {
     // A full-speed run widens the view a few degrees.
     this.view.fovBoost += ((f.fullRun ? CAMERA_CONFIG.runFovBoost : 0) - this.view.fovBoost) * Math.min(1, dt * 6);
     this.player.setFullRun(f.fullRun, dt);
-    this.view.update(dt, pose.feet, speed, f.yaw, f.pitch, this.boxes);
+    this.view.update(dt, pose.feet, speed, f.yaw, f.pitch, this.solids);
     this.player.setStance(f.sliding, f.crouching, f.mantle, dt, f.tucking);
     this.player.setWallRun(f.wallRunNormal, dt);
     this.player.setThrusters(f.thrust, f.dashFlash, dt);
     this.player.setGlide(f.gliding, dt);
+    this.player.setRope(f.grappleRope);
     this.player.update(dt, pose, f.landed, f.jumped);
     const camDist = this.view.camera.position.distanceTo(this.probe.set(pose.feet.x, pose.feet.y + 1, pose.feet.z));
     this.player.setOpacity(Math.min(1, Math.max(0.15, camDist / FADE_DISTANCE)));
 
     this.probe.copy(pose.feet);
     this.probe.y += 0.3;
-    const hit = raycast(this.boxes, this.probe, this.down, 60);
+    const hit = raycast(this.solids, this.probe, this.down, 60);
     this.shadow.place(hit?.point ?? null, hit?.normal ?? null, hit ? hit.distance - 0.3 : 0);
 
     this.grappleMarker.update(dt, f.grappleTarget);
-    this.hand.set(pose.feet.x, pose.feet.y + GRAPPLE_CONFIG.handHeight, pose.feet.z);
+    if (!f.grappleRope || !this.player.ropeHand(this.hand)) this.hand.set(pose.feet.x, pose.feet.y + GRAPPLE_CONFIG.handHeight, pose.feet.z);
     this.rope.set(f.grappleRope ? this.hand : null, f.grappleRope);
     this.pads.update(dt, f.pad, f.padPreview, !!f.padPreview, f.padEquipped);
     this.flags.setReached(f.gatesPassed);

@@ -38,7 +38,7 @@ const padBindings = loadPadBindings();
 device.pad = padBindings;
 const records = new RecordStore();
 let session = new RunSession(course);
-const renderer = new Renderer(session.boxes, course);
+const renderer = new Renderer(session.pieces, course);
 const input = new InputManager(renderer.canvas);
 input.setBindings(bindings);
 const hud = new Hud(bindings);
@@ -156,7 +156,7 @@ function selectLevel(id: string): void {
   settings.level = course.id;
   saveSettings(settings);
   session = new RunSession(course);
-  renderer.setCourse(session.boxes, course);
+  renderer.setCourse(session.pieces, course);
   hud.showResult(null);
   refreshCategory();
   refreshGadget();

@@ -19,6 +19,7 @@ import {
   Vector3,
 } from 'three';
 import { PLAYER_SHAPE } from '../config';
+import { Courier } from './courier';
 import type { Theme } from './theme';
 
 const follow = (rate: number, dt: number) => 1 - Math.exp(-rate * dt);
@@ -46,16 +47,13 @@ const ASTRONAUT_RIG: Rig = {
   wing: { shoulder: [0.32, 1.3], tip: [1.15, 0.95], hip: [0.24, 0.3] },
 };
 
-// Longer legs, narrow shoulders and a slim pack sitting close to the back.
-const RUNNER_RIG: Rig = {
-  hip: { x: 0.11, y: 0.84 },
-  shoulder: { x: 0.25, y: 1.42, tilt: 0.12 },
-  flame: { x: 0.08, y: 0.94, z: 0.27, radius: 0.055 },
-  wing: { shoulder: [0.24, 1.4], tip: [1.05, 1.02], hip: [0.14, 0.4] },
+// The courier brings its own skeleton (courier.ts); only the gadget mounts matter here.
+const COURIER_RIG: Rig = {
+  hip: { x: 0.092, y: 0.93 },
+  shoulder: { x: 0.182, y: 1.425, tilt: 0.12 },
+  flame: { x: 0.07, y: 1.0, z: 0.195, radius: 0.045 },
+  wing: { shoulder: [0.17, 1.42], tip: [0.72, 1.2], hip: [0.13, 0.62] },
 };
-
-/** The runner's neon trim: cyan down the limbs, magenta across the chest and helmet. */
-const NEON = { cyan: '#3fe6ff', magenta: '#ff4fd8', intensity: 1.8 };
 
 /** Run cycle feel. */
 const RUN = {
@@ -70,6 +68,8 @@ const RUN = {
   /** Body rise at each step, m. */
   bob: 0.06,
 };
+
+const UP = new Vector3(0, 1, 0);
 
 /** Shortest signed angle from a to b. */
 function angleDelta(a: number, b: number): number {
@@ -93,7 +93,7 @@ const GHOST_TINTS = {
 };
 
 /**
- * The player's body: the astronaut in space, a neon-trimmed city runner at night. All motion is
+ * The player's body: the astronaut in space, the courier (courier.ts) in the city at night. All motion is
  * procedural: it faces where it's going, leans into acceleration and turns, and squashes on landing.
  */
 export class PlayerModel {
@@ -113,6 +113,11 @@ export class PlayerModel {
   private rig = ASTRONAUT_RIG;
   /** Everything the camera fade touches; rebuilt with the body. */
   private materials: MeshStandardMaterial[] = [];
+  /** The city's body, while that's the look. */
+  private courier: Courier | null = null;
+  /** Where a rope is pulling, in the world, or null. */
+  private rope: Vector3 | null = null;
+  private readonly ropeLocal = new Vector3();
   private wingMat: MeshStandardMaterial | null = null;
   private readonly flames = new Group();
   private readonly wings = new Group();
@@ -151,7 +156,7 @@ export class PlayerModel {
     this.build(theme);
   }
 
-  /** The astronaut in space, the city runner at night. Keeps the pose; only the body changes. */
+  /** The astronaut in space, the courier in the city. Keeps the pose; only the body changes. */
   setLook(theme: Theme): void {
     if (theme !== this.theme) this.build(theme);
   }
@@ -169,7 +174,11 @@ export class PlayerModel {
   /** Throws away the current body and builds the one for `theme` on the same pivots. */
   private build(theme: Theme): void {
     this.theme = theme;
-    this.rig = theme === 'city' ? RUNNER_RIG : ASTRONAUT_RIG;
+    this.rig = theme === 'city' ? COURIER_RIG : ASTRONAUT_RIG;
+    // Flames and wings outlive the body they ride on.
+    this.body.add(this.flames, this.wings);
+    this.courier?.dispose();
+    this.courier = null;
     for (const part of [...this.body.children]) {
       if (part === this.flames || part === this.wings) continue;
       part.traverse((o) => {
@@ -224,8 +233,11 @@ export class PlayerModel {
       this.body.add(hip, shoulder);
     }
 
-    if (theme === 'city') this.buildRunner(mat, add, hang);
-    else this.buildAstronaut(mat, add, hang);
+    if (theme === 'city') {
+      this.courier = new Courier(mat, ghost);
+      this.body.add(this.courier.root);
+      this.courier.mount.add(this.flames, this.wings);
+    } else this.buildAstronaut(mat, add, hang);
 
     // Thruster flames under the pack's nozzles: the jetpack burns them, a dash flashes them.
     this.flames.clear();
@@ -244,12 +256,10 @@ export class PlayerModel {
     this.wingMat?.dispose();
     const city = theme === 'city';
     const wingMat = new MeshStandardMaterial({
-      color: ghost ? '#bdf3ff' : city ? NEON.magenta : '#ff7a2f',
-      emissive: !ghost && city ? NEON.magenta : '#000000',
-      emissiveIntensity: 0.5,
+      color: ghost ? '#bdf3ff' : city ? '#f2641c' : '#ff7a2f',
       side: DoubleSide,
       transparent: true,
-      opacity: ghost ? 0.25 : city ? 0.7 : 0.85,
+      opacity: ghost ? 0.25 : 0.85,
       depthWrite: !ghost,
       roughness: 0.6,
     });
@@ -310,65 +320,6 @@ export class PlayerModel {
   }
 
   /**
-   * The city runner: a courier in a fitted dark tech suit with neon trim, a close helmet with a
-   * glowing visor strip, and a slim pack whose twin nozzles carry the jetpack and dash.
-   */
-  private buildRunner(mat: MaterialMaker, add: Placer, hang: Hanger): void {
-    const suit = mat('#343b56', { roughness: 0.55, metalness: 0.15 });
-    const panel = mat('#4f5a80', { roughness: 0.45, metalness: 0.3 });
-    const shell = mat('#1e2232', { roughness: 0.25, metalness: 0.5 });
-    const cyan = mat(NEON.cyan, { emissive: NEON.cyan, emissiveIntensity: NEON.intensity, roughness: 0.3 });
-    const magenta = mat(NEON.magenta, { emissive: NEON.magenta, emissiveIntensity: NEON.intensity, roughness: 0.3 });
-    const visorMat = mat('#9ff8ff', { emissive: NEON.cyan, emissiveIntensity: 2.2, roughness: 0.1 });
-
-    // Legs: thigh and shin, a cyan stripe down the outside, and low trainers with glowing soles.
-    this.legs.forEach((hip, i) => {
-      const side = i === 0 ? -1 : 1;
-      const x = side * RUNNER_RIG.hip.x;
-      hang(hip, new Mesh(new CapsuleGeometry(0.085, 0.3, 4, 10), suit), x, 0.62, 0);
-      hang(hip, new Mesh(new CapsuleGeometry(0.068, 0.3, 4, 10), suit), x, 0.27, 0);
-      hang(hip, new Mesh(new SphereGeometry(0.07, 10, 8), panel), x, 0.44, -0.04, false).scale.set(1, 0.8, 0.7);
-      hang(hip, new Mesh(new BoxGeometry(0.015, 0.62, 0.03), cyan), x + side * 0.08, 0.46, 0, false);
-      hang(hip, new Mesh(new BoxGeometry(0.12, 0.08, 0.26), panel), x, 0.06, -0.04);
-      hang(hip, new Mesh(new BoxGeometry(0.125, 0.02, 0.265), cyan), x, 0.015, -0.04, false);
-    });
-
-    // Torso: a flattened capsule, magenta chevrons on the chest and a magenta belt.
-    add(new Mesh(new CapsuleGeometry(0.2, 0.36, 6, 16), suit), 0, 1.16, 0).scale.set(1.1, 1, 0.8);
-    add(new Mesh(new CapsuleGeometry(0.17, 0.06, 4, 14), panel), 0, 0.88, 0).scale.set(1.1, 1, 0.85);
-    add(new Mesh(new CylinderGeometry(0.205, 0.205, 0.035, 18), magenta), 0, 0.95, 0, false).scale.set(1.08, 1, 0.82);
-    for (const side of [-1, 1]) {
-      const chevron = add(new Mesh(new BoxGeometry(0.17, 0.022, 0.02), magenta), side * 0.065, 1.27, -0.155, false);
-      chevron.rotation.z = side * -0.5;
-    }
-    add(new Mesh(new BoxGeometry(0.02, 0.2, 0.02), cyan), 0, 1.1, -0.165, false);
-
-    // Arms: slim sleeves with a cyan cuff, dark gloves.
-    this.arms.forEach((shoulder, i) => {
-      const side = i === 0 ? -1 : 1;
-      const x = side * RUNNER_RIG.shoulder.x;
-      hang(shoulder, new Mesh(new SphereGeometry(0.072, 12, 10), panel), x, 1.4, 0);
-      hang(shoulder, new Mesh(new CapsuleGeometry(0.06, 0.44, 4, 10), suit), x, 1.14, 0);
-      hang(shoulder, new Mesh(new CylinderGeometry(0.064, 0.064, 0.04, 12), cyan), x, 0.95, 0, false);
-      hang(shoulder, new Mesh(new SphereGeometry(0.068, 12, 10), shell), x, 0.87, 0, false);
-    });
-
-    // Helmet: a close, glossy shell with a magenta crest and a glowing visor band across the eyes.
-    add(new Mesh(new CylinderGeometry(0.07, 0.085, 0.1, 12), suit), 0, 1.52, 0, false);
-    add(new Mesh(new SphereGeometry(0.145, 24, 18), shell), 0, 1.66, 0).scale.set(0.95, 1.05, 1.1);
-    add(new Mesh(new SphereGeometry(0.15, 24, 6, Math.PI * 1.5 - 1.0, 2.0, 1.32, 0.3), visorMat), 0, 1.66, 0, false).scale.set(0.95, 1.05, 1.1);
-    add(new Mesh(new BoxGeometry(0.022, 0.03, 0.2), magenta), 0, 1.8, 0.01, false);
-
-    // Slim pack close to the back, a cyan spine strip, twin nozzles at the bottom; gadgets mount here.
-    add(new Mesh(new BoxGeometry(0.28, 0.4, 0.13), panel), 0, 1.16, 0.22);
-    add(new Mesh(new BoxGeometry(0.29, 0.025, 0.14), magenta), 0, 1.35, 0.22, false);
-    add(new Mesh(new BoxGeometry(0.03, 0.26, 0.02), cyan), 0, 1.16, 0.295, false);
-    for (const side of [-1, 1]) {
-      add(new Mesh(new CylinderGeometry(0.04, 0.05, 0.08, 10), shell), side * RUNNER_RIG.flame.x, 0.96, RUNNER_RIG.flame.z, false);
-    }
-  }
-
-  /**
    * Thruster flames: `thrust` 0…1 for the jetpack's steady burn, `dash` 0…1 for a dash's flash
    * (blue, pointing back).
    */
@@ -424,6 +375,19 @@ export class PlayerModel {
     this.onWall = normal !== null;
   }
 
+  /** The point a rope is pulling toward (the courier reaches for it), or null. */
+  setRope(point: Vector3 | null): void {
+    this.rope = point;
+  }
+
+  /** The hand holding the rope, in the world; false for a body with no hand to hold it. */
+  ropeHand(out: Vector3): boolean {
+    if (!this.courier) return false;
+    this.root.updateWorldMatrix(true, true);
+    this.courier.hand(out);
+    return true;
+  }
+
   /** Full-speed run: a deeper forward lean and a harder arm pump, eased in and out. */
   setFullRun(on: boolean, dt: number): void {
     this.fullRun += ((on ? 1 : 0) - this.fullRun) * follow(8, dt);
@@ -473,6 +437,10 @@ export class PlayerModel {
     this.squash = MathUtils.clamp(this.squash + this.squashVel * dt, -0.35, 0.3);
 
     this.root.rotation.set(0, this.yaw, 0);
+    if (this.courier) {
+      this.poseCourier(this.courier, dt, hSpeed);
+      return;
+    }
     // Mantle: reach forward over the lip early, straighten as you pull up.
     const reachLean = this.reach >= 0 ? 0.7 * Math.sin(Math.PI * Math.min(1, this.reach)) : 0;
     const pitch = -this.lean + this.slideLean * 0.9 - reachLean - this.glide * 1.35;
@@ -485,6 +453,36 @@ export class PlayerModel {
     const sy = 1 + this.squash - this.low * 0.45;
     const sxz = 1 / Math.sqrt(sy);
     this.body.scale.set(sxz, sy, sxz);
+  }
+
+  /** The courier bends at the joints, so its body only banks, tips away from walls and lies out to glide. */
+  private poseCourier(courier: Courier, dt: number, speed: number): void {
+    const pitch = -this.glide * 1.35;
+    const mid = PLAYER_SHAPE.height / 2;
+    this.body.rotation.set(pitch, 0, this.bank * 0.8 + this.wallLean);
+    this.body.position.set(0, this.glide * mid * (1 - Math.cos(pitch)), -this.glide * mid * Math.sin(pitch));
+    this.body.scale.set(1, 1, 1);
+    let rope: Vector3 | null = null;
+    if (this.rope) {
+      rope = this.ropeLocal.copy(this.rope).sub(this.root.position);
+      rope.y -= COURIER_RIG.shoulder.y;
+      rope.applyAxisAngle(UP, -this.yaw);
+    }
+    courier.update({
+      stride: this.stride,
+      gait: this.gait,
+      speed,
+      lean: this.lean,
+      low: this.low,
+      slide: this.slideLean,
+      tuck: this.tuck,
+      air: this.air,
+      glide: this.glide,
+      mantle: this.reach,
+      squash: this.squash,
+      rope,
+      dt,
+    });
   }
 
   /**

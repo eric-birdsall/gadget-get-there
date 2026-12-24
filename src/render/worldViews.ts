@@ -240,8 +240,9 @@ export class GhostView {
       this.placed = false;
       return;
     }
+    this.model.setRope(pose.rope);
     this.animate(dt, pose.pos, pose.yaw);
-    this.hand.set(pose.pos.x, pose.pos.y + handHeight, pose.pos.z);
+    if (!pose.rope || !this.model.ropeHand(this.hand)) this.hand.set(pose.pos.x, pose.pos.y + handHeight, pose.pos.z);
     this.rope.set(pose.rope ? this.hand : null, pose.rope);
   }
 

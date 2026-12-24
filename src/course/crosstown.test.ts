@@ -1,5 +1,8 @@
+import { Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
-import { RunSession } from '../game/session';
+import { ABILITY_CONFIG, MOVEMENT_CONFIG } from '../config';
+import { RunSession, SessionEvent, idleInput } from '../game/session';
+import { handPosition } from '../gadgets/grapple';
 import { GadgetId } from '../gadgets/types';
 import { crosstown } from './crosstown';
 import { type Waypoint, runRoute } from './routeBot';
@@ -42,16 +45,15 @@ const SPOTS: Record<string, Record<string, Option>> = {
     pad: { pad: 1, route: [...UNDER_BOARD, { x: 0, z: -80, select: LaunchPad, pad: [0, 25.5, -81.3] }, { x: 0, z: -81.5, noJump: true }, { x: 0, z: -110, noJump: true }] },
   },
   canyon: {
-    foot: { route: [{ x: -4, z: -117, maxSpeed: 11 }, { x: -12, z: -118, maxSpeed: 12 }, { x: -36, z: -119 }, { x: -37, z: -147 }, { x: -37, z: -174 }, { x: -8, z: -179 }, { x: 0, z: -184 }] },
-    'pad+dash': { pad: 1, dash: 1, route: [{ x: 0, z: -114 }, { x: 0, z: -117, select: LaunchPad, pad: [0, 25.5, -119.8] }, { x: 0, z: -120, noJump: true }, { x: 0, z: -138, noJump: true }, { x: 0, z: -184, select: Dash, press: true, noJump: true, holdJump: true }] },
-    'pad+zip': { pad: 1, zip: 1, route: [{ x: 0, z: -114 }, { x: 0, z: -117, select: LaunchPad, pad: [0, 25.5, -119.8] }, { x: 0, z: -120, noJump: true }, { x: 0, z: -147, noJump: true }, zip(0, -147, [0, 8.5, -180], -173), { x: 0, z: -184 }] },
-    'dash+zip': { dash: 1, zip: 1, route: [{ x: 0, z: -120 }, { x: 0, z: -144.5, select: Dash, press: true, noJump: false }, zip(0, -146, [0, 8.5, -179], -172), { x: 0, z: -184 }] },
+    foot: { route: [{ x: -4, z: -117, maxSpeed: 11 }, { x: -12, z: -118, maxSpeed: 12 }, { x: -36, z: -119 }, { x: -37, z: -167 }, { x: -37, z: -194 }, { x: -8, z: -199 }, { x: 0, z: -204 }] },
+    'pad+zip': { pad: 1, zip: 1, route: [{ x: 0, z: -114 }, { x: 0, z: -117, select: LaunchPad, pad: [0, 25.5, -119.8] }, { x: 0, z: -120, noJump: true }, { x: 0, z: -167, noJump: true }, zip(0, -167, [0, 8.5, -199], -193), { x: 0, z: -204 }] },
+    'dash+zip': { dash: 1, zip: 1, route: [{ x: 0, z: -120 }, { x: 0, z: -161, select: Dash, press: true, noJump: false }, zip(0, -161, [0, 8.5, -198], -192), { x: 0, z: -204 }] },
   },
   drop: {
-    foot: { route: [{ x: 5, z: -188, maxSpeed: 11 }, { x: 12, z: -189, maxSpeed: 12 }, { x: 20, z: -190.5, maxSpeed: 9 }, { x: 22, z: -196 }, { x: 21.5, z: -211 }, { x: 21, z: -221, maxSpeed: 10 }, { x: 10, z: -223, maxSpeed: 13 }, { x: 0, z: -242 }] },
-    dash: { dash: 1, route: [{ x: 0, z: -192 }, { x: 0, z: -224, select: Dash, press: true, holdJump: true }, { x: 0, z: -242 }] },
-    zip: { zip: 1, route: [{ x: 0, z: -196 }, zip(0, -195, [0, -3, -225], -218), { x: 0, z: -242 }] },
-    pad: { pad: 1, route: [{ x: 0, z: -188 }, { x: 0, z: -190, select: LaunchPad, pad: [0, 8.5, -190.5] }, { x: 0, z: -190.7, noJump: true }, { x: 0, z: -224, noJump: true }, { x: 0, z: -242 }] },
+    foot: { route: [{ x: 5, z: -208, maxSpeed: 11 }, { x: 12, z: -209, maxSpeed: 12 }, { x: 20, z: -210.5, maxSpeed: 9 }, { x: 22, z: -216 }, { x: 21.5, z: -231 }, { x: 21, z: -241, maxSpeed: 10 }, { x: 10, z: -243, maxSpeed: 13 }, { x: 0, z: -262 }] },
+    dash: { dash: 1, route: [{ x: 0, z: -212 }, { x: 0, z: -244, select: Dash, press: true, holdJump: true }, { x: 0, z: -262 }] },
+    zip: { zip: 1, route: [{ x: 0, z: -216 }, zip(0, -215, [0, -3, -245], -238), { x: 0, z: -262 }] },
+    pad: { pad: 1, route: [{ x: 0, z: -208 }, { x: 0, z: -210, select: LaunchPad, pad: [0, 8.5, -210.5] }, { x: 0, z: -210.7, noJump: true }, { x: 0, z: -244, noJump: true }, { x: 0, z: -262 }] },
   },
 };
 
@@ -85,7 +87,7 @@ describe('Crosstown', () => {
 
   it('can be finished on foot, in about 30 s', () => {
     expect(onFoot).toBeGreaterThan(27);
-    expect(onFoot).toBeLessThan(34);
+    expect(onFoot).toBeLessThan(35);
   });
 
   it('most ways of spending the kit work', () => {
@@ -102,16 +104,36 @@ describe('Crosstown', () => {
   it('no one route runs away with it: the best five are close, and spend the kit differently', () => {
     const best = clean.slice(0, 5);
     console.info(best.map((r) => `${r.run.seconds.toFixed(2)}  ${r.name}`).join('\n'));
-    expect(best[4].run.seconds - best[0].run.seconds).toBeLessThan(1.25);
+    expect(best[4].run.seconds - best[0].run.seconds).toBeLessThan(1.5);
+    // The canyon is one good answer, not the only one.
+    expect(best.some((r) => !r.name.includes('canyon'))).toBe(true);
     expect(best[0].run.seconds).toBeLessThan(onFoot - 10);
   });
 
-  it('one zip off a running jump does not cross the canyon, wherever along the jump you fire it', () => {
-    const before = [...SPOTS.climb.foot.route, ...SPOTS.gap.foot.route, ...SPOTS.hop.foot.route];
-    for (let z = -122; z >= -136; z -= 2) {
-      const route: Waypoint[] = [...before, { x: 0, z: z - 2.5 }, zip(0, z, [0, 8.5, -178], -172), { x: 0, z: -184 }];
-      const r = runRoute(new RunSession(crosstown), route, 30);
-      expect(r.falls, `zip at z ${z}`).toBeGreaterThan(0);
+  it('one zip does not cross the canyon: from a run or a slide burst, at any moment, even at the roof edge', () => {
+    const hand = new Vector3();
+    for (const speed of [MOVEMENT_CONFIG.groundSpeed, ABILITY_CONFIG.slideBurstCeiling]) {
+      for (const [y, z] of [[8.5, -198], [8.5, -196.6], [7.8, -196], [5, -196]]) {
+        for (let fireAt = 10; fireAt <= 290; fireAt += 10) {
+          const s = new RunSession(crosstown);
+          s.step({ ...idleInput(), forward: 1 });
+          s.player.pos.set(0, 25.51, -120.2);
+          s.player.vel.set(0, 0, -speed);
+          s.player.grounded = true;
+          let crossed = false;
+          for (let tick = 0; tick < 700; tick++) {
+            const input = { ...idleInput(), forward: 1, use: [tick >= fireAt], usePressed: [tick === fireAt] };
+            // Jump off the lip, then hold jump to pull up onto anything in reach.
+            input.jump = tick < 5 || tick > 25;
+            handPosition(s.player, hand);
+            input.aimOrigin = hand.clone();
+            input.aimDir = new Vector3(0, y, z).sub(hand).normalize();
+            if (s.step(input).includes(SessionEvent.Fell)) break;
+            crossed ||= s.player.grounded && s.player.pos.z < -196;
+          }
+          expect(crossed, `${speed} m/s, zip at tick ${fireAt} to y ${y}`).toBe(false);
+        }
+      }
     }
   });
 });

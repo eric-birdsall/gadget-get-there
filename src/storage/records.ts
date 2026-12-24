@@ -4,8 +4,11 @@ import { readJson, writeJson } from './settings';
 // Personal bests: one per level, with its ghost.
 
 const RECORDS_KEY = 'gadget-get-there.records';
-/** Up to v2, runs had other movement, chosen gadgets and optional checkpoints: not comparable, so they're dropped. */
-const RECORDS_VERSION = 3;
+/**
+ * Up to v2, runs had other movement, chosen gadgets and optional checkpoints: not comparable, so they're dropped.
+ * v3 bests were on Crosstown's shorter canyon: dropped too. Raise this whenever a level's layout changes.
+ */
+const RECORDS_VERSION = 4;
 
 export interface PersonalBest {
   seconds: number;

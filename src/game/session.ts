@@ -1,5 +1,6 @@
 import { Vector3 } from 'three';
 import { CAMERA_CONFIG, DT, MOVEMENT_CONFIG, PLAYER_SHAPE, WORLD_CONFIG } from '../config';
+import { rooftopBuildings } from '../course/buildings';
 import type { CourseDefinition, TriggerVolume } from '../course/types';
 import { GrappleGadget } from '../gadgets/grapple';
 import { LaunchPadGadget } from '../gadgets/launchPad';
@@ -123,6 +124,9 @@ export interface SessionOptions {
  * clock, gates and the ghost recording.
  */
 export class RunSession {
+  /** The course's own pieces. */
+  readonly pieces: Box[];
+  /** Everything solid: the pieces, and the buildings under them. */
   readonly boxes: Box[];
   readonly killY: number;
   readonly player: PlayerState;
@@ -160,8 +164,9 @@ export class RunSession {
     options: SessionOptions = {},
   ) {
     this.movement = options.movement ?? MOVEMENT_CONFIG;
-    this.boxes = course.pieces.map(makeBox);
-    this.killY = killPlaneY(this.boxes);
+    this.pieces = course.pieces.map(makeBox);
+    this.boxes = [...this.pieces, ...rooftopBuildings(this.pieces)];
+    this.killY = killPlaneY(this.pieces);
     this.startPos = new Vector3(...course.start.pos);
     this.player = createPlayer(this.startPos);
     this.unlimited = options.unlimited ?? false;

@@ -1,3 +1,4 @@
+import { SurfaceKind } from '../sim/collision';
 import { Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { DASH_CONFIG, DT, GRAPPLE_CONFIG, JETPACK_CONFIG, LAUNCH_PAD_CONFIG, USAGE_CONFIG, WINGSUIT_CONFIG } from '../config';
@@ -17,7 +18,7 @@ type Point = [number, number, number];
 const course = (pieces: CourseDefinition['pieces'], hooks: Point[] = []): CourseDefinition => ({
   ...crossing,
   start: { pos: [0, 0, 0], yaw: 0 },
-  pieces: [...pieces, ...hooks.map(([x, y, z]) => ({ center: [x, y + 0.5, z] as Point, size: [2, 1, 2] as Point }))],
+  pieces: [...pieces, ...hooks.map(([x, y, z]) => ({ center: [x, y + 0.5, z] as Point, size: [2, 1, 2] as Point, kind: SurfaceKind.Overhead }))],
   gates: [],
   finish: { center: [0, -500, 0], size: [1, 1, 1] },
 });
