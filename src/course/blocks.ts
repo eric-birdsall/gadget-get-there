@@ -166,7 +166,7 @@ const START_DEPTH = 32;
 const FINISH_DEPTH = 24;
 
 /** Where each block of a level goes. */
-export function placeBlocks(level: LevelSpec): PlacedBlock[] {
+export function placeBlocks(level: Pick<LevelSpec, 'startY' | 'blocks'>): PlacedBlock[] {
   let frame: Frame = { origin: [0, level.startY, 0], heading: 0 };
   let half = HALF_WIDTH;
   return level.blocks.map((spec, i) => {

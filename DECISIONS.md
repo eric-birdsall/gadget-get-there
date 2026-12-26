@@ -447,6 +447,14 @@ Replaces picking gadgets, fixed budgets and the checkpoint setting.
 - Each level's test runs every way of spending its kit: each charge has to work wherever it's meant to and save 1.5-4.5 s (the canyon's two, up to 8), and the best five routes have to be within 1.5 s of each other.
 - Medal times are placeholders from the bot's times until there are developer runs.
 
+## The speed bot (built)
+- The first route bot runs at 13 m/s between charges. A player then did Crosstown in 13.141 s, against its best of about 18.7, by carrying speed: sliding on landing instead of running, and jumping the hop and the drop for free. That takes about 21 m/s off the edge, which a zip, dash or pad gives you.
+- The speed bot (`speedBot.ts`) plays that way, and searches: at each block it tries every way past at many timings, from the best few ways of getting there. It does that player's line in 13.67 s. The old bot stays, for the ways round on foot and what each charge is worth at running pace.
+- Best times it found: Crosstown 11.62, Switchback 10.48, Uptown 17.31, Downtown 13.84, Billboard Row 17.46, Ring Road 18.58. It only tries a grid of timings along the middle of the course, so a player can still beat it.
+- **Five of the six hold up at speed:** the best five ways of spending the kit are within 1.5 s. The `*.speed.test.ts` files check this.
+- **Crosstown doesn't, and that's kept on purpose** (the player's call, December 2026): a fast line to discover. Dash the hop at speed, and one zip crosses the canyon (it was meant to take two charges), which leaves a zip and a pad for the climb and the gap: 11.6-11.8 s, and nearly 2 s better than anything else. Its test checks that the shortcut still works, instead of that the routes are close.
+- Every gold time is far slower than these, so the placeholder medals are too easy for this kind of play. Developer runs will fix that.
+
 ## Shockwave grenade (tried, benched; the launch pad is back)
 It replaced the launch pad on Crosstown for a while. The launch pad has its place in the kit back, and Crosstown its 75 m canyon and 22/26/34 s medals. The grenade's code, visuals, sounds, tests and the route bot's grenade throws (`bomb` waypoints) are kept, like the jetpack's and wingsuit's, but no level uses it.
 

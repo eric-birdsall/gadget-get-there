@@ -58,8 +58,8 @@ const probe = new Vector3();
 const ahead = new Vector3();
 const hand = new Vector3();
 
-/** Drives `session` along `route` until it finishes or `maxSeconds` pass, or falls more than `maxFalls` times. */
-export function runRoute(session: RunSession, route: Waypoint[], maxSeconds = 120, maxFalls = 6): BotRun {
+/** Drives `session` along `route` until it finishes, `until` says stop, `maxSeconds` pass, or it falls more than `maxFalls` times. */
+export function runRoute(session: RunSession, route: Waypoint[], maxSeconds = 120, maxFalls = 6, until?: () => boolean): BotRun {
   const p = session.player;
   let target = 0;
   let falls = 0;
@@ -77,7 +77,7 @@ export function runRoute(session: RunSession, route: Waypoint[], maxSeconds = 12
   const before = new Vector3();
   let fellAt: Vector3 | null = null;
 
-  for (let t = 0; t < maxSeconds && session.state !== AttemptState.Finished; t += DT) {
+  for (let t = 0; t < maxSeconds && session.state !== AttemptState.Finished && !until?.(); t += DT) {
     const wp = route[Math.min(target, route.length - 1)];
     const input: SessionInput = idleInput();
     // On a rope, steer for where the swing is going, not the waypoint that fired it.

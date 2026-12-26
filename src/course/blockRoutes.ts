@@ -19,7 +19,7 @@ const zip = (z: number, at: Vec3Tuple, releaseZ: number): Waypoint => ({ x: 0, z
 const pad = (z: number, at: number, y = 0): Waypoint => ({ x: 0, z, select: LaunchPad, pad: [0, y, at] });
 
 /** The ways past a block, in its own frame. They end about the middle of the island after it. */
-function options(b: PlacedBlock): Record<string, Option> {
+export function options(b: PlacedBlock): Record<string, Option> {
   const { side: s, across: g, rise: y, half } = b;
   const end = { x: 0, z: -g - b.island / 2 };
   switch (b.kind) {
@@ -75,7 +75,7 @@ function options(b: PlacedBlock): Record<string, Option> {
   }
 }
 
-function toWorldRoute(b: PlacedBlock, route: Waypoint[]): Waypoint[] {
+export function toWorldRoute(b: PlacedBlock, route: Waypoint[]): Waypoint[] {
   const at = (p: Vec3Tuple) => toWorld(b.frame, p);
   return route.map((w) => {
     const [x, , z] = at([w.x, 0, w.z]);
