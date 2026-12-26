@@ -35,7 +35,7 @@ function saveDeveloperRun(): Plugin {
   };
 }
 
-// Relative asset paths, so the build works at any URL (GitHub Pages serves it under /gadget-get-there/).
+// Relative asset paths, so the build works at any URL (GitHub Pages serves it under /clean-line/).
 export default defineConfig({
   base: './',
   plugins: [saveDeveloperRun()],

@@ -1,10 +1,10 @@
-# Gadget Get There — Design Decisions
+# Clean Line — Design Decisions
 
 Resolves the OPEN and PROPOSED items in `~/Documents/gadget_speedrun_game_spec.md` (v1.0). The spec stays the source of truth for everything not listed here.
 
 ## Identity (decided 2026-12-23; overrides anything below or in the spec that disagrees)
 
-**Gadget Get There is a routing game for speedrunners.** Everyone gets the same few gadget charges, and there are more good places to use them than charges to spend. The best route, run well, wins.
+**Clean Line is a routing game for speedrunners.** Everyone gets the same few gadget charges, and there are more good places to use them than charges to spend. The best route, run well, wins.
 
 **Test for new ideas:** does it create a new decision about where to spend a charge? If not, leave it out.
 
@@ -366,7 +366,7 @@ Replaces the gadget in hand, switching (scroll, F, 1–5 mid-run) and auto-switc
 - Up and down move row by row through every setting: a control inside a label counts as its whole row, so checkboxes and dropdowns at the right of their rows are reached and A toggles them.
 
 ### GitHub Pages
-- Pushing main deploys it to https://eric-birdsall.github.io/gadget-get-there/. While the city reskin lived on its own branch it was also published under /city/; that ended with the merge.
+- Pushing main deploys it to https://eric-birdsall.github.io/clean-line/. While the city reskin lived on its own branch it was also published under /city/; that ended with the merge.
 
 ## No sprint, no stamina (built)
 - Running speed is 13 m/s (was 10, or 13 sprinting). The sprint key and button, the stamina bar and all its costs are gone. Replaces every sprint and stamina rule above.

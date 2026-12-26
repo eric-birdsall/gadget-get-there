@@ -1,8 +1,8 @@
-# Gadget Get There
+# Clean Line
 
 A third-person, physics-based time-trial platformer for the browser: run, jump and spend a few gadget charges to get from start to finish as fast as possible. It's becoming a routing game: see the Identity section at the top of [DECISIONS.md](DECISIONS.md) for where it's heading and what's built so far.
 
-**Play:** https://eric-birdsall.github.io/gadget-get-there/
+**Play:** https://eric-birdsall.github.io/clean-line/
 
 - Design spec: `~/Documents/gadget_speedrun_game_spec.md`
 - Decisions that resolve the spec's open questions: [DECISIONS.md](DECISIONS.md)

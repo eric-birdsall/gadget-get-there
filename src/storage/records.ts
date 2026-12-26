@@ -3,6 +3,7 @@ import { readJson, writeJson } from './settings';
 
 // Personal bests: one per level, with its ghost.
 
+// Saves keep the game's first name (Gadget Get There) in their keys: renaming them would lose everyone's times.
 const RECORDS_KEY = 'gadget-get-there.records';
 /**
  * Up to v2, runs had other movement, chosen gadgets and optional checkpoints: not comparable, so they're dropped.
